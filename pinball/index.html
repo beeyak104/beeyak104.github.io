@@ -63,7 +63,7 @@
         <div class="picked-card card" id="pickedCard"></div>
         <button id="makeRoomBtn" class="btn btn-primary btn-xl" type="button">방 만들기 🎉</button>
         <button id="soloBtn" class="btn btn-ghost btn-xl" type="button">혼자 테스트 ▶</button>
-        <div class="solo-hint">나 + AI 봇 2명이 바로 3·2·1 → 긴 맵 · 장애물 · 카메라 3종 · 쳐내기 연습</div>
+        <div class="solo-hint">나 + AI 봇 2명이 바로 3·2·1 → 긴 맵 · 장애물 · 카메라 추적(참가자 칩 탭) · 쳐내기 연습</div>
         <div class="or-line"><span>또는</span></div>
         <div class="code-box card">
           <div class="code-box-title">친구가 알려 준 방 코드로 입장</div>
@@ -120,7 +120,7 @@
           <li><span class="r-ico">👆</span><span>공을 손가락으로 <b>톡!</b> 치거나 <b>아래로 쓸어</b> 쳐내요</span></li>
           <li><span class="r-ico">⚡</span><span>회전 풍차·왕복 바·깔때기·부스트 패드를 뚫고 내려가요</span></li>
           <li><span class="r-ico">🎯</span><span>남의 공을 OUT 시키면 <b class="plus">+1</b>, 내 공이 빠지면 <b class="minus">−1</b></span></li>
-          <li><span class="r-ico">📷</span><span>상단 버튼으로 카메라 뷰 <b>내 공 / 선두 / 전체</b>를 바꿔요</span></li>
+          <li><span class="r-ico">📷</span><span>상단 버튼으로 <b>내 공 / 선두 / 전체</b>, 아래 <b>참가자 칩</b>을 탭하면 그 공을 따라가요</span></li>
           <li><span class="r-ico">⏱</span><span>2분 30초 제한! 마지막까지 살아남은 공이 우승 🏆</span></li>
         </ul>
       </div>
@@ -145,6 +145,7 @@
       </div>
       <div id="boardWrap">
         <canvas id="board"></canvas>
+        <button type="button" id="camTargetTag" class="cam-target-tag" hidden aria-label="추적 중인 공 — 누르면 추적 해제"><span id="camTargetTxt">🎯</span><span class="cam-target-x">✕</span></button>
         <div id="countdown" class="countdown" hidden>
           <div class="cd-num" id="cdNum">3</div>
           <div class="cd-sub">손가락으로 공을 아래로 쳐내자!</div>

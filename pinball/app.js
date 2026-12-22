@@ -1,5 +1,5 @@
 /* ============================================================
-   햅틱볼 — app.js (v1.3.0)
+   햅틱볼 — app.js (v1.3.1)
    서버 없이 공개 MQTT-over-WSS 릴레이(mesh)로 방을 동기화한다.
    방장(방을 만든 사람)이 물리 시뮬레이션을 돌리고 16Hz 스냅샷을
    publish하면, 참가자들은 보간해서 그리고 자기 터치를 'hit'로 보낸다.
@@ -40,12 +40,17 @@
        v1.2.0 쳐내기 힘 범위(ix ±38 / iy -12..58) 안의 자연스러운 오차로 applyHitToBall 호출
      · 내 공 피격 알림: 테두리 붉은 네온 번쩍(0.32초) + 상단 토스트 「⚡ OO님이 내 공을 건드렸어요!」
        (1.5초 뒤 자동 페이드) + 진동 + 공격자 색 링이 맞은 공 주위에 약 1.8초 잔류
+   - v1.3.1: 개인별 카메라 추적
+     · 하단 참가자 칩(이름·색·점수·아웃·🤖 봇 표시)을 탭하면 그 사람/봇의 공을 카메라가 따라간다
+       (cameraMode 'player' + followPid). 상단 「내 공 / 선두 / 전체」를 누르면 followPid 해제
+     · 보드 상단 좌측 추적 배지 「🎯 OO 추적 중 ✕」 — 탭하면 추적 해제(선두로)
+     · 추적 중인 공이 아웃되거나 아웃된 칩을 누르면 OUT 안내 후 선두 추적으로 안전 전환
    ============================================================ */
 (() => {
 'use strict';
 
 /* ---------- constants ---------- */
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const PUBLIC_URL = 'https://beeyak104.github.io/pinball/';
 const W = 100, H = 720, R = 3.89, G = 90, MAXSP = 205, HIT_MAXSP = 205;
 const ROUND_MS = 150000, CD_GO = 3000, CD_TOTAL = 3600, SNAP_MS = 62;
@@ -365,7 +370,7 @@ const S = {
   fx: [], snaps: [], dispBalls: new Map(),
   trails: new Map(), prevBalls: new Map(), bumperFlash: new Map(),
   lay: null, dpr: 1, viewH: 170,
-  cam: { y: 0, mode: loadCamMode(), init: false, frozen: false }, camPhase: '',
+  cam: { y: 0, mode: loadCamMode(), followPid: null, init: false, frozen: false }, camPhase: '',
   lastTau: 0,
   cdActive: false, cdStart: 0, cdShown: -1,
   shake: null, resultKey: '',
@@ -391,6 +396,7 @@ const lobbyCodeTiles = $('lobbyCodeTiles'), lobbyLink = $('lobbyLink'), rosterCo
 const cv = $('board'), cctx = cv.getContext('2d'), boardWrap = $('boardWrap');
 const hudTimer = $('hudTimer'), hudAlive = $('hudAlive'), countdown = $('countdown'), cdNum = $('cdNum'), spectateTag = $('spectateTag');
 const camToggle = $('camToggle');
+const camTargetTag = $('camTargetTag'), camTargetTxt = $('camTargetTxt');
 const scoreStrip = $('scoreStrip'), resultOverlay = $('resultOverlay'), resultWinner = $('resultWinner'), resultSub = $('resultSub'), rankList = $('rankList');
 const rematchBtn = $('rematchBtn'), resultHint = $('resultHint');
 const netPill = $('netPill'), netPillTxt = $('netPillTxt'), roomPill = $('roomPill');
@@ -559,30 +565,92 @@ function updateNetPill() {
   roomPill.textContent = S.room ? '방 ' + S.room : '';
 }
 
-/* ---------- CAMERA VIEW TOGGLE ---------- */
-function renderCamToggle() {
-  if (!camToggle) return;
-  const btns = camToggle.querySelectorAll('.cam-btn');
-  for (const b of btns) {
-    const on = b.dataset.cam === S.cam.mode;
-    b.classList.toggle('sel', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+/* ---------- CAMERA VIEW TOGGLE (v1.3.1: 개인별 추적 추가) ---------- */
+function followedPlayer() {
+  if (S.cam.mode !== 'player' || !S.cam.followPid) return null;
+  return findP(S.cam.followPid);
+}
+function renderCamTarget() {
+  if (!camTargetTag) return;
+  const p = followedPlayer();
+  if (S.cam.mode === 'player' && p) {
+    if (camTargetTxt) camTargetTxt.textContent = `🎯 ${p.name} 추적 중`;
+    camTargetTag.hidden = false;
+    document.body.classList.add('cam-following');
+  } else {
+    camTargetTag.hidden = true;
+    document.body.classList.remove('cam-following');
   }
+}
+function renderCamToggle() {
+  if (camToggle) {
+    const btns = camToggle.querySelectorAll('.cam-btn');
+    for (const b of btns) {
+      const on = S.cam.mode === b.dataset.cam;
+      b.classList.toggle('sel', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  renderCamTarget();
 }
 function setCamMode(mode, silent) {
   if (!CAM_MODES.includes(mode)) mode = 'me';
-  if (S.cam.mode === mode) return;
-  S.cam.mode = mode; S.cam.frozen = false;
+  if (S.cam.mode === mode && !S.cam.followPid) return;
+  const wasFull = S.cam.mode === 'full';
+  S.cam.mode = mode; S.cam.followPid = null; S.cam.frozen = false;
   try { localStorage.setItem('chickpin.cam', mode); } catch (e) {}
   renderCamToggle();
-  if (S.screen === 'game') resizeGame();
+  if (S.screen === 'game') { resizeGame(); renderGameHud(); }
   if (!silent) { Sound.ensure(); Sound.tick(); vibrate(8); }
+}
+/* 특정 참가자(사람·봇) 공 추적 — 아웃된 칩이면 OUT 안내와 함께 선두로 안전 전환 */
+function followPlayer(pid, silent) {
+  const p = findP(pid);
+  if (!p) return false;
+  if (!silent) Sound.ensure();
+  const alive = !!(p.inRound && p.alive && !p.left);
+  if (pid === S.myId) {
+    // 내 칩 = 상단 「내 공」과 같은 동작
+    if (alive) { setCamMode('me', silent); return true; }
+    if (!silent) {
+      toast('내 공은 아웃! 카메라를 선두로 바꿨어요', 1800);
+      Sound.tick(); vibrate(8);
+    }
+    setCamMode('lead', silent);
+    return false;
+  }
+  if (!alive) {
+    if (!silent) {
+      const now = performance.now();
+      if (!S.lastFollowOutToast || now - S.lastFollowOutToast > 900) {
+        S.lastFollowOutToast = now;
+        toast(`${p.name} 아웃! 카메라를 선두로 바꿨어요`, 1800);
+      }
+      Sound.tick(); vibrate(8);
+    }
+    setCamMode('lead', silent);
+    return false;
+  }
+  if (S.cam.mode === 'player' && S.cam.followPid === pid) return true;
+  const wasFull = S.cam.mode === 'full';
+  S.cam.mode = 'player'; S.cam.followPid = pid; S.cam.frozen = false;
+  renderCamToggle();
+  if (S.screen === 'game') { if (wasFull) resizeGame(); renderGameHud(); }
+  if (!silent) { Sound.tick(); vibrate(8); }
+  return true;
 }
 if (camToggle) {
   camToggle.addEventListener('click', e => {
     const b = e.target.closest('.cam-btn'); if (!b) return;
     e.preventDefault();
     setCamMode(b.dataset.cam);
+  });
+}
+if (camTargetTag) {
+  camTargetTag.addEventListener('click', e => {
+    e.preventDefault();
+    Sound.ensure(); Sound.tick(); vibrate(8);
+    setCamMode('lead');
   });
 }
 
@@ -886,20 +954,33 @@ function onRosterChanged() {
 }
 
 /* ---------- GAME HUD / RESULT ---------- */
+let lastScoreHtml = '';
 function renderGameHud() {
   const roster = S.players.filter(p => p.inRound || p.left);
   const alive = S.players.filter(p => p.inRound && p.alive && !p.left).length;
   const total = S.players.filter(p => p.inRound).length;
   hudAlive.textContent = `◉ ${alive}/${total} 생존`;
-  scoreStrip.innerHTML = (roster.length ? roster : S.players).map(p => {
+  const html = (roster.length ? roster : S.players).map(p => {
     const c = colorOf(p);
     const isMe = p.id === S.myId;
     const out = !p.alive;
-    return `<span class="chip ${isMe ? 'me' : ''} ${out ? 'out' : ''}"><i style="background:${c.bg}"></i>${esc(p.name)} <b>${p.score}</b>${out ? ' <em>아웃</em>' : ''}</span>`;
+    const followed = S.cam.mode === 'player' && S.cam.followPid === p.id;
+    return `<button type="button" class="chip ${isMe ? 'me' : ''} ${out ? 'out' : ''} ${followed ? 'sel' : ''}" data-follow="${esc(p.id)}" aria-pressed="${followed ? 'true' : 'false'}" aria-label="${esc(p.name)} 공 추적">${followed ? '<span class="chip-cam">🎯</span>' : ''}<i style="background:${c.bg}"></i>${p.bot ? '🤖 ' : ''}${esc(p.name)} <b>${p.score}</b>${out ? ' <em>아웃</em>' : ''}</button>`;
   }).join('');
+  if (html !== lastScoreHtml) { lastScoreHtml = html; scoreStrip.innerHTML = html; }
   const me = meP();
   spectateTag.hidden = !(S.phase === 'playing' && me && me.inRound && !me.alive && !me.left);
   hudTimer.classList.toggle('warn', timeLeftNow() <= 10000 && S.phase === 'playing');
+  renderCamTarget();
+}
+if (scoreStrip) {
+  // v1.3.1: 하단 참가자 칩을 탭하면 그 사람/봇의 공을 카메라가 추적
+  scoreStrip.addEventListener('click', e => {
+    const b = e.target.closest('.chip[data-follow]');
+    if (!b) return;
+    e.preventDefault();
+    followPlayer(b.getAttribute('data-follow'));
+  });
 }
 function timeLeftNow() {
   if (S.isHost && HOST.startedAt) return Math.max(0, ROUND_MS - (performance.now() - HOST.startedAt));
@@ -1896,9 +1977,26 @@ function updateCamera(dt, now) {
   }
   if (S.phase !== 'playing') { S.camPhase = S.phase; return; }
   S.camPhase = 'playing';
+  // v1.3.1: 추적 중인 공이 아웃/퇴장했으면 OUT 안내 후 선두 추적으로 안전 복귀
+  if (S.cam.mode === 'player') {
+    const fp = followedPlayer();
+    if (!fp || !fp.inRound || !fp.alive || fp.left) {
+      const nm = fp ? fp.name : '추적 대상';
+      S.cam.mode = 'lead'; S.cam.followPid = null;
+      renderCamToggle();
+      if (S.screen === 'game') renderGameHud();
+      const nowMs = performance.now();
+      if (!S.lastFollowOutToast || nowMs - S.lastFollowOutToast > 900) {
+        S.lastFollowOutToast = nowMs;
+        toast(`${nm} 아웃! 카메라를 선두로 바꿨어요`, 1900);
+      }
+    }
+  }
   if (S.cam.mode === 'full' || maxCam <= 0.01) { S.cam.y = 0; S.cam.init = true; return; }
   let focus = null;
-  if (S.cam.mode === 'me') {
+  if (S.cam.mode === 'player') {
+    focus = S.dispBalls.get(S.cam.followPid) || pickLeadBall();
+  } else if (S.cam.mode === 'me') {
     const me = meP();
     if (me && me.inRound && me.alive && !me.left) focus = S.dispBalls.get(S.myId) || null;
     if (!focus) focus = pickLeadBall();
@@ -2571,6 +2669,9 @@ function resetRoomState() {
   S.phase = 'lobby'; S.round = 0;
   S.players = []; S.rank = [];
   clearViewFx(); S.camPhase = ''; S.cam.frozen = false;
+  S.cam.followPid = null; S.lastFollowOutToast = 0;
+  lastScoreHtml = ''; if (scoreStrip) scoreStrip.innerHTML = '';
+  renderCamTarget();
   S.cdActive = false; countdown.hidden = true; resultOverlay.hidden = true;
   S.resultKey = ''; S.lastSeen = {}; S.timeLeft = ROUND_MS;
   S.lastHit = null; S.lastHitFx = null; clearAttackAlert();
@@ -2778,6 +2879,11 @@ window.__cp = {
         brokers: Array.from(NET.clients.values()).filter(r => r.ok).map(r => r.name),
         snapN: S.snaps.length, fxN: S.fx.length,
         camY: +(S.cam.y || 0).toFixed(2), viewH: +(S.viewH || 0).toFixed(1), camMode: S.cam.mode,
+        followPid: S.cam.followPid || null,
+        camTarget: (S.cam.mode === 'player' && followedPlayer()) ? followedPlayer().name : null,
+        camTargetVisible: !!(camTargetTag && !camTargetTag.hidden),
+        camTargetText: camTargetTag && !camTargetTag.hidden ? camTargetTag.textContent : '',
+        selChipPid: (() => { const el = scoreStrip && scoreStrip.querySelector('.chip.sel'); return el ? el.getAttribute('data-follow') : null; })(),
         scale: S.lay ? +(S.lay.scale || 0).toFixed(3) : 0,
         tau: +roundTau(performance.now()).toFixed(2),
         lastHit: S.lastHit ? { by: S.lastHit.by, pid: S.lastHit.pid, ix: S.lastHit.ix, iy: S.lastHit.iy, t: Math.round(S.lastHit.t) } : null,
@@ -2798,6 +2904,7 @@ window.__cp = {
       return { x: rect.left + lay.ox + x * lay.scale, y: rect.top + lay.oy + (y - S.cam.y) * lay.scale };
     },
     setCamMode(m) { setCamMode(m, true); return S.cam.mode; },
+    follow(pid) { return followPlayer(pid, true); },
     freezeCam(y) { S.cam.frozen = (y != null); if (y != null) S.cam.y = y; return S.cam.mode; },
     forceOut(pid, byId) {
       if (!S.isHost || !HOST.sim) return false;

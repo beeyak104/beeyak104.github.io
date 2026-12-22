@@ -1,4 +1,4 @@
-/* 햅틱볼 — 다크 아케이드 · 네온 메탈 (v1.3.0) */
+/* 햅틱볼 — 다크 아케이드 · 네온 메탈 (v1.3.1) */
 :root{
   --bg0:#070A12; --bg1:#0B0F1A; --bg2:#121829;
   --panel:rgba(20,27,45,.86); --panel2:rgba(30,40,68,.72);
@@ -321,13 +321,38 @@ ul{list-style:none;}
 .chip{
   flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 11px 0 7px; border-radius:999px;
   background:rgba(14,21,38,.88); border:1px solid var(--line2); font-weight:900; font-size:13px; white-space:nowrap; color:var(--ink);
+  font-family:inherit; appearance:none; -webkit-appearance:none; cursor:pointer; touch-action:manipulation;
+  transition:border-color .12s, background .12s, box-shadow .12s, transform .06s;
 }
+.chip:active{transform:scale(.95);}
 .chip i{width:15px; height:15px; border-radius:50%; border:1.2px solid rgba(255,255,255,.6); display:inline-block; box-shadow:inset -2px -2px 4px rgba(0,0,0,.45);}
 .chip b{font-size:13.5px; color:var(--gold); font-variant-numeric:tabular-nums;}
 .chip.me{border-color:rgba(255,210,76,.65); background:rgba(44,36,10,.75);}
 .chip.out{opacity:.45; text-decoration:line-through; background:rgba(20,24,38,.7);}
 .chip.out b{color:var(--muted);}
 .chip em{font-style:normal; font-size:10px; background:var(--coral); color:#fff; padding:1px 5px; border-radius:999px; text-decoration:none; display:inline-block;}
+/* v1.3.1 개인별 카메라 추적 — 참가자 칩 탭 */
+.chip .chip-cam{font-size:11px; line-height:1; margin-right:-1px;}
+.chip.sel{
+  border-color:rgba(76,201,255,.95); background:rgba(14,50,78,.92); color:#EAF9FF;
+  box-shadow:0 0 0 1.5px rgba(76,201,255,.45), 0 0 14px rgba(76,201,255,.45);
+}
+.chip.sel.out{opacity:.6; box-shadow:none;}
+/* 현재 추적 대상 배지 (보드 상단 좌측) */
+.cam-target-tag{
+  position:absolute; left:10px; top:8px; z-index:15;
+  display:inline-flex; align-items:center; gap:6px; max-width:calc(100% - 20px);
+  padding:6px 12px 6px 10px; border-radius:999px;
+  background:rgba(8,16,32,.9); border:1.5px solid rgba(76,201,255,.75);
+  color:#DDF4FF; font-size:12px; font-weight:900; letter-spacing:-.1px; white-space:nowrap;
+  box-shadow:0 0 16px rgba(76,201,255,.3), 0 4px 10px rgba(0,0,0,.45);
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  font-family:inherit; appearance:none; -webkit-appearance:none; cursor:pointer;
+  overflow:hidden; text-overflow:ellipsis;
+}
+.cam-target-tag:active{transform:scale(.96);}
+.cam-target-tag .cam-target-x{font-size:11px; color:#8FD8FF; opacity:.9; padding-left:2px; flex:0 0 auto;}
+#camTargetTxt{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;}
 
 .countdown{
   position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -393,6 +418,10 @@ ul{list-style:none;}
 }
 .attack-banner.show{opacity:1; transform:translate(-50%,0);}
 .attack-banner.fade{opacity:0; transform:translate(-50%,-6px); transition:opacity .34s ease, transform .34s ease;}
+/* v1.3.1: 개인 추적 배지가 보일 때는 피격 배너를 배지 아래로 내려 겹침 방지 (세로 화면) */
+@media (min-height: 561px){
+  body.cam-following .attack-banner{top:calc(142px + var(--safe-t));}
+}
 
 /* ===== toast & modal ===== */
 .toast{
@@ -422,6 +451,7 @@ ul{list-style:none;}
   #scoreStrip{flex-direction:column; align-items:stretch; overflow-x:hidden; overflow-y:auto; padding:0 2px;}
   .chip{width:100%; justify-content:flex-start;}
   #gameHud{height:auto; flex-direction:column; align-items:stretch; gap:5px;}
+  .cam-target-tag{left:8px; top:6px; font-size:11px; padding:5px 10px 5px 8px;}
   .hud-pill{width:100%;}
   .cam-seg{width:100%; justify-content:center;}
   .cam-btn{flex:1; text-align:center;}
