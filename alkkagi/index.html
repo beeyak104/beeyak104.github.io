@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>실시간 팀 알까기 — 링크로 같이 하는 실시간 장기판 알까기</title>
+<meta name="description" content="턴 없이 실시간으로! 청팀(楚) vs 적팀(漢)으로 나눠 자기 장기말을 손가락으로 쳐서 상대 말을 모두 장기판 밖으로 떨어뜨려라. 떨어진 말은 포로석에 차곡차곡! (2~8명)">
+<meta name="theme-color" content="#0B0F1A">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="실시간 팀 알까기">
+<meta property="og:title" content="실시간 팀 알까기 — 같이 하자!">
+<meta property="og:description" content="턴 없이 실시간으로! 청팀(楚) vs 적팀(漢)으로 나눠 자기 장기말을 손가락으로 쳐서 상대 말을 모두 장기판 밖으로 떨어뜨려라. 떨어진 말은 포로석에 차곡차곡! (2~8명)">
+<meta property="og:image" content="https://beeyak104.github.io/alkkagi/og.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://beeyak104.github.io/alkkagi/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="실시간 팀 알까기 — 같이 하자!">
+<meta name="twitter:description" content="턴 없이 실시간으로! 청팀(楚) vs 적팀(漢)으로 나눠 자기 장기말을 손가락으로 쳐서 상대 말을 모두 장기판 밖으로 떨어뜨려라. 떨어진 말은 포로석에 차곡차곡! (2~8명)">
+<meta name="twitter:image" content="https://beeyak104.github.io/alkkagi/og.png?v=2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230B0F1A'/%3E%3Cpolygon points='32,12 68,12 88,32 88,68 68,88 32,88 12,68 12,32' fill='%23F3E4C2' stroke='%234CC9FF' stroke-width='7'/%3E%3Ctext x='50' y='68' font-size='50' font-weight='900' text-anchor='middle' fill='%231E5FA8' font-family='Noto Sans CJK KR,Malgun Gothic,sans-serif'%3E%E6%A5%9A%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="top-left">
+      <a id="hubBtn" class="hub-btn" href="../index.html" aria-label="복불복 미니게임 홈으로">← 미니게임 홈</a>
+      <button id="brandBtn" class="brand" type="button" aria-label="실시간 팀 알까기 홈으로">
+        <span class="brand-ico"><i>楚</i></span><span class="brand-txt">실시간 알까기</span>
+      </button>
+    </div>
+    <div class="top-right">
+      <span id="netPill" class="net-pill off"><i></i><span id="netPillTxt">연결 중</span></span>
+      <span id="roomPill" class="room-pill" hidden></span>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ===== HOME ===== -->
+    <section id="scr-home" class="screen">
+      <div id="homePick">
+        <div class="hero">
+          <div class="hero-orb" aria-hidden="true"><i>楚</i><b>漢</b></div>
+          <div class="hero-kicker">REALTIME ALKKAGI · ARCADE</div>
+          <h1>실시간 알까기</h1>
+          <p class="hero-sub">턴 없이 실시간! 청팀(楚) vs 적팀(漢) · 링크로 친구와 한 판!</p>
+        </div>
+        <div class="game-list" id="gameList"></div>
+        <div class="code-box card">
+          <div class="code-box-title">초대 코드로 입장</div>
+          <div class="code-row">
+            <input id="homeCodeInput" class="code-input" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="방 코드 4글자">
+            <button id="homeCodeBtn" class="btn btn-yellow" type="button">입장</button>
+          </div>
+          <div id="homeCodeErr" class="err" hidden></div>
+        </div>
+      </div>
+
+      <div id="homeRoom" hidden>
+        <button class="back-btn" id="homeBack" type="button">‹ 게임 고르기</button>
+        <div class="picked-card card" id="pickedCard"></div>
+        <button id="makeRoomBtn" class="btn btn-primary btn-xl" type="button">방 만들기 🎉</button>
+        <button id="soloBtn" class="btn btn-ghost btn-xl" type="button">혼자 테스트 ▶</button>
+        <div class="solo-hint">청팀(楚) 나 vs 적팀(漢) AI 봇 — 턴 없이 실시간 동시 발사로 바로 연습!</div>
+        <div class="or-line"><span>또는</span></div>
+        <div class="code-box card">
+          <div class="code-box-title">친구가 알려 준 방 코드로 입장</div>
+          <div class="code-row">
+            <input id="homeCodeInput2" class="code-input" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="방 코드 4글자">
+            <button id="homeCodeBtn2" class="btn btn-yellow" type="button">입장</button>
+          </div>
+          <div id="homeCodeErr2" class="err" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== JOIN ===== -->
+    <section id="scr-join" class="screen" hidden>
+      <div class="join-head card">
+        <div class="join-kicker" id="joinKicker">초대받은 방</div>
+        <div class="code-tiles" id="joinCodeTiles" aria-label="방 코드"></div>
+        <div class="code-hint" id="joinCodeHint">방 코드를 친구에게 알려 주세요</div>
+        <div class="link-text" id="joinLinkText"></div>
+        <div class="share-btns">
+          <button class="btn btn-yellow" id="joinShareBtn" type="button">💬 카톡으로 링크 뿌리기</button>
+          <button class="btn btn-ghost btn-sm" id="joinCopyBtn" type="button">🔗 링크 복사</button>
+        </div>
+        <div class="host-wait-hint" id="joinHostHint" hidden>방장은 이 화면에서 대기 · 링크는 친구만 클릭하세요</div>
+      </div>
+      <form class="login card" id="loginForm" autocomplete="off">
+        <div class="login-title" id="loginTitle">내 이름으로 입장하기</div>
+        <div class="login-sub">입장한 다음 로비에서 <b>청팀(楚) / 적팀(漢)</b>을 골라요</div>
+        <input id="nameInput" class="name-input" maxlength="10" placeholder="이름 (최대 10글자)" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="내 이름">
+        <div class="team-preview">
+          <span class="tp-chip blue">楚 청팀</span><span class="tp-vs">vs</span><span class="tp-chip red">적팀 漢</span>
+        </div>
+        <div class="err" id="joinErr" hidden></div>
+        <button class="btn btn-primary btn-xl" id="joinBtn" type="submit">입장하기</button>
+        <div class="join-status" id="joinStatus" hidden><span class="spinner"></span><span id="joinStatusText">입장하는 중…</span></div>
+        <button type="button" class="link-btn" id="joinCancelBtn" hidden>취소</button>
+      </form>
+    </section>
+
+    <!-- ===== LOBBY ===== -->
+    <section id="scr-lobby" class="screen" hidden>
+      <div class="room-card card">
+        <div class="room-code-label">방 코드</div>
+        <div class="code-tiles" id="lobbyCodeTiles" aria-label="방 코드"></div>
+        <div class="link-text" id="lobbyLink"></div>
+        <div class="share-btns">
+          <button class="btn btn-yellow" id="lobbyShareBtn" type="button">💬 카톡으로 링크 뿌리기</button>
+          <button class="btn btn-ghost btn-sm" id="lobbyCopyBtn" type="button">🔗 링크 복사</button>
+        </div>
+        <div class="host-wait-hint" id="lobbyHostHint" hidden>방장은 이 화면에서 대기 · 링크는 친구만 클릭하세요</div>
+      </div>
+
+      <div class="teams-card card">
+        <div class="teams-head">
+          <span class="teams-title">팀 나누기 · <b class="t-blue">청팀 楚</b> vs <b class="t-red">적팀 漢</b></span>
+          <span id="rosterCount" class="teams-count">1/8</span>
+        </div>
+        <div class="teams-grid">
+          <div class="team-col team-blue">
+            <div class="team-col-head"><span class="team-tag blue">楚 청팀</span><b id="teamBlueN">0</b></div>
+            <div class="team-members" id="teamBlueList"></div>
+            <button type="button" class="add-bot-btn blue" id="addBotBlue" hidden>+ 청팀 봇</button>
+            <div class="team-pieces-prev">楚 · 車車 · 馬象 · 兵兵</div>
+          </div>
+          <div class="team-col team-red">
+            <div class="team-col-head"><span class="team-tag red">漢 적팀</span><b id="teamRedN">0</b></div>
+            <div class="team-members" id="teamRedList"></div>
+            <button type="button" class="add-bot-btn red" id="addBotRed" hidden>+ 적팀 봇</button>
+            <div class="team-pieces-prev">漢 · 車車 · 馬象 · 卒卒</div>
+          </div>
+        </div>
+        <div class="waiting-banner" id="lobbyGameBanner" hidden>🎮 지금 경기가 진행 중이에요! 끝나고 새 판을 시작하면 함께 할 수 있어요</div>
+      </div>
+
+      <div class="rules card">
+        <div class="rules-title">이렇게 놀아요</div>
+        <ul>
+          <li><span class="r-ico">⚡</span><span><b>턴 없음 · 실시간!</b> 카운트다운 후 양 팀이 동시에 자기 말을 쓸어(플릭) 발사해요</span></li>
+          <li><span class="r-ico">👆</span><span>내 말(금색 링)을 잡고 원하는 방향으로 <b>쓸어서 놓으면</b> 그 방향·세기로 날아가요</span></li>
+          <li><span class="r-ico">💥</span><span>말마다 짧은 <b>쿨타임 0.7초</b>(원형 게이지) — 왕·車는 무겁고 兵·卒은 가벼워요</span></li>
+          <li><span class="r-ico">💧</span><span>장기판 사방 모두 낭떠러지! 상대 말을 떨어뜨리면 <b>반대 팀 포로석</b>에 차곡차곡 쌓여요</span></li>
+          <li><span class="r-ico">🏆</span><span>상대 팀 말이 <b>0개</b>가 되면 팀 승리! 최다 포로 획득자가 <b>MVP</b></span></li>
+        </ul>
+      </div>
+
+      <div class="lobby-actions" id="lobbyActions"></div>
+    </section>
+
+    <!-- ===== GAME ===== -->
+    <section id="scr-game" class="screen" hidden>
+      <div id="gameHud">
+        <div class="hud-pill team blue" id="hudBlue"><span class="hud-tc">楚</span>청팀 <b id="cntBlue">7</b></div>
+        <div class="hud-pill vs" id="hudPhase">준비 중</div>
+        <div class="hud-pill team red" id="hudRed"><b id="cntRed">7</b>적팀<span class="hud-tc">漢</span></div>
+      </div>
+
+      <div id="trayRed" class="tray tray-red" aria-label="적팀 漢 포로석">
+        <div class="tray-head"><span class="tray-title">漢 포로석</span><span class="tray-sub">청팀이 잡은 말</span></div>
+        <div class="tray-list" id="trayRedList"></div>
+        <b class="tray-n" id="trayRedN">0</b>
+      </div>
+
+      <div id="boardWrap">
+        <canvas id="board"></canvas>
+        <div id="countdown" class="countdown" hidden>
+          <div class="cd-num" id="cdNum">3</div>
+          <div class="cd-sub" id="cdSub">턴 없이 동시에 발사!</div>
+        </div>
+        <div id="spectateTag" class="spectate-tag" hidden>관전 중 👀 다음 판을 기다려요</div>
+        <div id="hintBar" class="hint-bar">👆 내 말(금색 링)을 잡고 쓸어서 놓으면 그 방향으로 발사!</div>
+      </div>
+
+      <div id="trayBlue" class="tray tray-blue" aria-label="청팀 楚 포로석">
+        <div class="tray-head"><span class="tray-title">楚 포로석</span><span class="tray-sub">적팀이 잡은 말</span></div>
+        <div class="tray-list" id="trayBlueList"></div>
+        <b class="tray-n" id="trayBlueN">0</b>
+      </div>
+
+      <div id="scoreStrip"></div>
+
+      <div id="resultOverlay" class="result" hidden>
+        <div class="result-card card">
+          <div class="result-kicker" id="resultKicker">실시간 팀 알까기 · 결과</div>
+          <div class="result-winner" id="resultWinner">🏆</div>
+          <div class="result-sub" id="resultSub"></div>
+          <div class="mvp-card" id="mvpCard"></div>
+          <div class="rank-list" id="rankList"></div>
+          <div class="result-btns">
+            <button class="btn btn-primary btn-xl" id="rematchBtn" type="button">한 판 더 🔁</button>
+            <button class="btn btn-yellow" id="resultShareBtn" type="button">💬 링크 공유</button>
+          </div>
+          <div class="result-hint" id="resultHint"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<div id="shareSheet" class="sheet" hidden>
+  <div class="sheet-backdrop" id="shareSheetBackdrop"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="링크 공유">
+    <div class="sheet-grip"></div>
+    <div class="sheet-badge" id="shareSheetBadge">링크 복사 완료! ✓</div>
+    <div class="sheet-code" id="shareSheetCode" hidden></div>
+    <div class="sheet-link" id="shareSheetLink"></div>
+    <div class="sheet-guide">카톡 채팅방에 붙여넣기 해서 친구를 부르세요</div>
+    <div class="sheet-warn">⚠️ 방장은 이 화면에서 대기! 링크는 친구만 누르세요</div>
+    <div class="sheet-btns">
+      <button class="btn btn-yellow" id="shareSheetRecopy" type="button">다시 복사</button>
+      <button class="btn btn-ghost" id="shareSheetOther" type="button" hidden>다른 앱으로 공유</button>
+      <button class="btn btn-ghost btn-sm" id="shareSheetClose" type="button">닫기</button>
+    </div>
+  </div>
+</div>
+<div id="copyModal" class="modal" hidden>
+  <div class="modal-card card">
+    <div class="modal-title">링크 복사하기</div>
+    <div class="modal-sub">아래 글자를 길게 눌러 전체 선택 → 복사 한 뒤 카톡에 붙여넣어 주세요</div>
+    <textarea id="copyModalText" class="modal-text" readonly></textarea>
+    <button class="btn btn-primary" id="copyModalClose" type="button">닫기</button>
+  </div>
+</div>
+
+<script src="mqtt.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

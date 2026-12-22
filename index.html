@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>복불복 미니게임 — 햅틱볼 · 병뚜껑 컬링 · 실시간 알까기</title>
+<meta name="description" content="친구들과 링크 하나로 바로 한 판! 햅틱볼 · 병뚜껑 컬링 · 실시간 알까기 — 설치·가입 없이 이름만 넣고 참여하는 복불복 멀티 미니게임 아케이드">
+<meta name="theme-color" content="#0B0F1A">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="복불복 미니게임">
+<meta property="og:title" content="복불복 미니게임 — 같이 하자!">
+<meta property="og:description" content="햅틱볼 · 병뚜껑 컬링 · 실시간 알까기! 링크 하나로 친구들과 바로 한 판 — 설치·가입 없이 이름만 넣고 참여">
+<meta property="og:image" content="https://beeyak104.github.io/og.png?v=3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://beeyak104.github.io/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="복불복 미니게임 — 같이 하자!">
+<meta name="twitter:description" content="햅틱볼 · 병뚜껑 컬링 · 실시간 알까기! 링크 하나로 친구들과 바로 한 판">
+<meta name="twitter:image" content="https://beeyak104.github.io/og.png?v=3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230B0F1A'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%234CC9FF' stroke-width='5'/%3E%3Ccircle cx='50' cy='50' r='22' fill='%23FFD24C'/%3E%3Ccircle cx='42' cy='42' r='7' fill='%23FFF6C9'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg0:#070A12; --bg1:#0B0F1A; --bg2:#121829;
+  --panel:rgba(20,27,45,.86); --panel2:rgba(30,40,68,.72);
+  --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.18);
+  --ink:#E8EEFF; --ink2:#A9B6D9; --muted:#7684A8;
+  --cyan:#4CC9FF; --gold:#FFD24C; --coral:#FF5E6C; --mint:#3EE6B0; --violet:#A78BFA;
+  --coral-d:#8E1E2E; --gold-d:#8A5E00;
+  --shadow:0 10px 28px rgba(0,0,0,.5);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0; padding:0; min-height:100%;}
+body{
+  font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",system-ui,-apple-system,sans-serif;
+  background:
+    radial-gradient(900px 520px at 8% -8%, #15233F 0%, rgba(21,35,63,0) 62%),
+    radial-gradient(760px 460px at 108% 18%, #241538 0%, rgba(36,21,56,0) 58%),
+    linear-gradient(180deg, #070A12 0%, #0B0F1A 45%, #0E1322 100%);
+  color:var(--ink);
+  overflow-x:hidden; overscroll-behavior:none;
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  min-height:100vh; min-height:100dvh;
+  font-size:16px; line-height:1.35;
+  touch-action:manipulation;
+}
+[hidden]{display:none !important;}
+button{font-family:inherit; color:inherit; cursor:pointer;}
+a{color:inherit;}
+h1,h2,h3,p{margin:0; padding:0;}
+#app{
+  width:100%; max-width:640px; margin:0 auto; min-height:100vh; min-height:100dvh;
+  padding:calc(14px + var(--safe-t)) 16px calc(28px + var(--safe-b));
+  display:flex; flex-direction:column; position:relative;
+}
+/* subtle grid overlay */
+#app::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.55;
+  background-image:linear-gradient(rgba(150,185,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(150,185,255,.045) 1px, transparent 1px);
+  background-size:40px 40px;
+  -webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,.8), rgba(0,0,0,.15) 70%);
+  mask-image:linear-gradient(180deg, rgba(0,0,0,.8), rgba(0,0,0,.15) 70%);
+}
+#app > *{position:relative; z-index:1;}
+
+/* ===== header ===== */
+.hub-top{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:2px 2px 0;}
+.hub-brand{display:flex; align-items:center; gap:8px; min-width:0;}
+.hub-logo{
+  width:28px; height:28px; border-radius:50%; flex:0 0 auto; position:relative;
+  background:radial-gradient(circle at 34% 30%, #1B2C4C 0%, #070B14 72%);
+  border:1.5px solid rgba(76,201,255,.65); box-shadow:0 0 14px rgba(76,201,255,.4);
+  display:inline-flex; align-items:center; justify-content:center;
+}
+.hub-logo i{
+  width:14px; height:14px; border-radius:50%; display:block;
+  background:radial-gradient(circle at 34% 30%, #FFF6C9 0%, #FFD24C 36%, #B3730A 82%, #3B2300 100%);
+  box-shadow:0 0 9px rgba(255,210,76,.7);
+}
+.hub-brand-txt{font-size:15px; font-weight:900; letter-spacing:.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.hub-brand-sub{font-size:9.5px; font-weight:800; color:var(--cyan); letter-spacing:2.4px; opacity:.9; display:block; margin-top:1px;}
+.top-tag{
+  flex:0 0 auto; height:26px; display:inline-flex; align-items:center; padding:0 10px; border-radius:999px;
+  background:rgba(16,22,38,.85); border:1px solid var(--line2); color:var(--ink2);
+  font-size:11px; font-weight:800; letter-spacing:.6px;
+}
+
+/* ===== hero ===== */
+.hero{padding:26px 4px 18px; text-align:left;}
+.hero-kicker{font-size:11.5px; font-weight:900; color:var(--cyan); letter-spacing:2.8px; margin-bottom:12px;}
+.hero h1{
+  font-size:clamp(40px, 12.5vw, 56px); font-weight:900; letter-spacing:-1.6px; line-height:1.08; color:#F4F8FF;
+  text-shadow:0 0 26px rgba(76,201,255,.35), 0 4px 0 rgba(0,0,0,.35);
+}
+.hero h1 .grad{
+  background:linear-gradient(100deg, #FFE48A 0%, #FFD24C 38%, #4CC9FF 75%, #A78BFA 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.hero-sub{margin-top:10px; font-size:14.5px; font-weight:800; color:var(--gold); letter-spacing:-.2px; word-break:keep-all;}
+.hero-desc{margin-top:5px; font-size:12.5px; font-weight:700; color:var(--ink2); word-break:keep-all;}
+.hero-share{margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;}
+.site-share-btn{
+  flex:1 1 100%; min-height:52px; border-radius:16px; border:0; padding:0 16px;
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  background:linear-gradient(180deg,#FFE081,#FFC22E); color:#1A1300;
+  font-size:16px; font-weight:900; letter-spacing:-.2px;
+  box-shadow:0 4px 0 var(--gold-d), 0 0 24px rgba(255,210,76,.25);
+}
+.site-share-btn:active{transform:translateY(2px); box-shadow:0 1px 0 var(--gold-d);}
+.site-share-btn .sh-ico{width:20px; height:20px; display:inline-flex;}
+
+/* ===== section head ===== */
+.sec-head{display:flex; align-items:center; justify-content:space-between; margin:8px 2px 10px;}
+.sec-title{font-size:15px; font-weight:900; letter-spacing:-.1px; color:var(--ink); display:flex; align-items:center; gap:7px;}
+.sec-title .dot{width:8px; height:8px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); display:inline-block;}
+.sec-count{font-size:11px; font-weight:800; color:var(--muted); border:1px solid var(--line2); border-radius:999px; padding:4px 9px; background:rgba(16,22,38,.7);}
+
+/* ===== game cards (array-rendered) ===== */
+.game-list{display:flex; flex-direction:column; gap:12px;}
+.game-card{
+  display:flex; align-items:center; gap:13px; width:100%; text-align:left; text-decoration:none;
+  padding:14px 14px 14px 13px; border-radius:22px; position:relative; overflow:hidden;
+  background:linear-gradient(155deg, rgba(27,37,63,.92) 0%, rgba(13,19,34,.94) 100%);
+  border:1px solid var(--line2);
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+  transition:transform .12s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.game-card::after{
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:radial-gradient(240px 120px at 0% 0%, var(--ghost, rgba(76,201,255,.20)), transparent 70%);
+}
+.game-card:active{transform:scale(.985);}
+.game-card[data-gid="pinball"]{ --accent:#4CC9FF; --accent2:#FFD24C; --ghost:rgba(76,201,255,.22); }
+.game-card[data-gid="curling"]{ --accent:#FF5E6C; --accent2:#A78BFA; --ghost:rgba(255,94,108,.20); }
+.game-card[data-gid="alkkagi"]{ --accent:#FFD24C; --accent2:#4CC9FF; --ghost:rgba(255,210,76,.18); }
+.game-card .gc-art{
+  flex:0 0 auto; width:76px; height:76px; border-radius:20px; position:relative; overflow:hidden;
+  background:radial-gradient(circle at 30% 22%, #22345A 0%, #0A1020 70%);
+  border:1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow:inset 0 0 18px rgba(0,0,0,.6), 0 0 18px color-mix(in srgb, var(--accent) 25%, transparent);
+  display:flex; align-items:center; justify-content:center;
+}
+.game-card .gc-art svg{width:62px; height:62px; display:block;}
+.game-card .gc-info{flex:1; min-width:0;}
+.gc-row{display:flex; align-items:center; gap:6px; margin-bottom:3px;}
+.gc-kicker{font-size:9.5px; font-weight:900; letter-spacing:1.4px; color:var(--accent);}
+.gc-live{font-size:9px; font-weight:900; padding:2px 6px; border-radius:999px; background:rgba(62,230,176,.13); border:1px solid rgba(62,230,176,.4); color:#8FF5D8;}
+.gc-title{font-size:22px; font-weight:900; letter-spacing:-.5px; color:#F4F8FF; line-height:1.15;}
+.gc-desc{margin-top:4px; font-size:12px; font-weight:700; color:var(--ink2); line-height:1.4; word-break:keep-all;}
+.gc-meta{display:flex; flex-wrap:wrap; gap:5px; margin-top:8px;}
+.gc-chip{font-size:10px; font-weight:800; padding:3px 7px; border-radius:8px; background:rgba(255,255,255,.06); border:1px solid var(--line); color:#C9D6F2;}
+.gc-arrow{
+  flex:0 0 auto; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 90%, #fff 0%), color-mix(in srgb, var(--accent) 55%, #000 25%));
+  color:#04121E; font-weight:900; font-size:18px; box-shadow:0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.hub-foot{margin-top:18px; text-align:center; font-size:11px; font-weight:700; color:var(--muted); line-height:1.7; word-break:keep-all;}
+.hub-foot b{color:var(--ink2);}
+
+/* ===== bottom share sheet (dark glass) ===== */
+.sheet{position:fixed; inset:0; z-index:120; display:flex; align-items:flex-end; justify-content:center;}
+.sheet-backdrop{position:absolute; inset:0; background:rgba(3,6,12,.62); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);}
+.sheet-panel{
+  position:relative; width:100%; max-width:520px; margin:0 8px calc(8px + var(--safe-b));
+  padding:10px 16px 18px; border-radius:24px 24px 20px 20px;
+  background:linear-gradient(180deg, rgba(26,36,60,.96) 0%, rgba(13,19,34,.97) 100%);
+  border:1px solid rgba(120,170,235,.28);
+  box-shadow:0 -12px 40px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04) inset;
+  backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+  transform:translateY(104%); transition:transform .22s cubic-bezier(.2,.9,.25,1.15);
+  max-height:86dvh; overflow-y:auto;
+}
+.sheet.open .sheet-panel{transform:translateY(0);}
+.sheet-grip{width:40px; height:4px; border-radius:99px; background:rgba(160,185,230,.35); margin:0 auto 12px;}
+.sheet-badge{
+  display:block; width:fit-content; margin:0 auto 10px; padding:6px 14px; border-radius:999px;
+  background:rgba(62,230,176,.14); border:1px solid rgba(62,230,176,.5); color:#8FF5D8;
+  font-size:13px; font-weight:900; letter-spacing:.1px;
+}
+.sheet-badge.warn{background:rgba(255,94,108,.14); border-color:rgba(255,94,108,.5); color:#FFB3BA;}
+.sheet-title{text-align:center; font-size:16px; font-weight:900; margin-bottom:8px; color:var(--ink);}
+.sheet-link{
+  padding:10px 12px; border-radius:12px; background:#0A1122; border:1px solid var(--line2);
+  color:#9AD9FF; font-size:12px; font-weight:800; text-align:center; word-break:break-all;
+  user-select:text; -webkit-user-select:text;
+}
+.sheet-guide{margin:10px 2px 0; text-align:center; font-size:13px; font-weight:800; color:var(--ink);}
+.sheet-warn{
+  margin:8px 2px 12px; padding:8px 10px; border-radius:12px; text-align:center;
+  background:rgba(255,210,76,.09); border:1px solid rgba(255,210,76,.35);
+  color:#FFE38F; font-size:12px; font-weight:900; word-break:keep-all;
+}
+.sheet-btns{display:flex; flex-direction:column; gap:8px; align-items:stretch;}
+.btn{
+  min-height:48px; padding:0 16px; border-radius:14px; border:0; font-size:15px; font-weight:900; letter-spacing:-.1px;
+  display:inline-flex; align-items:center; justify-content:center;
+}
+.btn-yellow{background:linear-gradient(180deg,#FFE081,#FFC22E); color:#1A1300; box-shadow:0 4px 0 var(--gold-d), 0 0 20px rgba(255,210,76,.25);}
+.btn-yellow:active{box-shadow:0 1px 0 var(--gold-d);}
+.btn-ghost{background:rgba(255,255,255,.05); color:var(--ink); border:1.5px solid var(--line2); box-shadow:0 4px 0 rgba(0,0,0,.4);}
+.btn-ghost:active{box-shadow:0 1px 0 rgba(0,0,0,.4);}
+.btn-sm{min-height:38px; font-size:13px; align-self:center; padding:0 18px;}
+@media (min-width: 700px){
+  #app{padding-left:24px; padding-right:24px;}
+  .game-list{max-width:560px;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hub-top">
+    <div class="hub-brand">
+      <span class="hub-logo" aria-hidden="true"><i></i></span>
+      <span>
+        <span class="hub-brand-txt">복불복 미니게임</span>
+        <span class="hub-brand-sub">ARCADE</span>
+      </span>
+    </div>
+    <span class="top-tag">LUCKY MINIGAMES</span>
+  </header>
+
+  <section class="hero">
+    <div class="hero-kicker">LUCKY MINIGAMES · ARCADE</div>
+    <h1>복불복 <span class="grad">미니게임</span></h1>
+    <p class="hero-sub">링크 하나로 친구들과 바로 한 판!</p>
+    <p class="hero-desc">설치·가입 없음 · 이름만 넣으면 바로 참여 · 2~8명</p>
+    <div class="hero-share">
+      <button class="site-share-btn" id="siteShareBtn" type="button">💬 사이트 링크 공유</button>
+    </div>
+  </section>
+
+  <div class="sec-head">
+    <div class="sec-title"><span class="dot"></span>미니게임 고르기</div>
+    <span class="sec-count" id="gameCount">3 GAMES</span>
+  </div>
+  <main class="game-list" id="gameList" aria-label="미니게임 목록"></main>
+
+  <div class="hub-foot">
+    <b>복불복 미니게임</b> · 친구가 링크를 누르면 바로 이 화면으로 와요<br>
+    각 게임 방에서 「💬 카톡으로 링크 뿌리기」로 친구를 초대하세요
+  </div>
+</div>
+
+<!-- 하단 공유 팝업 시트 -->
+<div id="shareSheet" class="sheet" hidden>
+  <div class="sheet-backdrop" id="shareSheetBackdrop"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="사이트 링크 공유">
+    <div class="sheet-grip"></div>
+    <div class="sheet-badge" id="shareSheetBadge">링크 복사 완료! ✓</div>
+    <div class="sheet-title">복불복 미니게임 초대하기</div>
+    <div class="sheet-link" id="shareSheetLink"></div>
+    <div class="sheet-guide">카톡 채팅방에 붙여넣기 해서 친구를 부르세요</div>
+    <div class="sheet-warn">💡 친구는 이 링크만 누르면 바로 게임을 고를 수 있어요</div>
+    <div class="sheet-btns">
+      <button class="btn btn-yellow" id="shareSheetRecopy" type="button">다시 복사</button>
+      <button class="btn btn-ghost" id="shareSheetOther" type="button" hidden>다른 앱으로 공유</button>
+      <button class="btn btn-ghost btn-sm" id="shareSheetClose" type="button">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const SITE_URL = 'https://beeyak104.github.io/';
+  const SHARE_TEXT = '🎮 복불복 미니게임 같이 하자!\n햅틱볼 · 병뚜껑 컬링 · 실시간 알까기 — 링크만 누르면 이름만 넣고 바로 참여!';
+  const IS_APP = location.hostname === 'appassets.androidplatform.net' || !!window.LuckyBridge;
+
+  /* ★ 게임 추가는 이 배열에 항목 하나만 넣으면 카드·링크가 자동 생성된다 */
+  const GAMES = [
+    {
+      id: 'pinball',
+      title: '햅틱볼',
+      kicker: 'HAPTIC BALL',
+      desc: '손가락으로 공을 쳐내는 멀티 햅틱볼! 매 판 랜덤 장애물 맵을 뚫고 마지막까지 살아남아라. AI 봇과도 한 판!',
+      meta: ['2~8명 · 봇', '랜덤 맵', '2분 30초'],
+      live: true,
+      appHref: 'pinball/index.html',
+      webHref: 'pinball/index.html'
+    },
+    {
+      id: 'curling',
+      title: '병뚜껑 컬링',
+      kicker: 'CAP CURLING',
+      desc: '병뚜껑을 튕겨 하우스 한가운데로! 움직이는 바를 넘겨 쳐낼 수 있어요 · 3판 2선승.',
+      meta: ['2~8명', '3판 2선승', '움직이는 바'],
+      live: true,
+      appHref: 'curling/index.html',
+      webHref: 'curling/index.html'
+    },
+    {
+      id: 'alkkagi',
+      title: '실시간 알까기',
+      kicker: 'REALTIME ALKKAGI',
+      desc: '턴 없이 실시간으로! 청(楚) vs 적(漢)으로 나눠 장기말을 쳐서 상대 말을 모두 판 밖으로 떨어뜨려라. 떨어진 말은 포로석에 차곡차곡!',
+      meta: ['청 vs 적', '턴 없음', '포로석'],
+      live: true,
+      appHref: 'alkkagi/index.html',
+      webHref: 'alkkagi/index.html'
+    }
+  ];
+
+  const ART = {
+    pinball: `<svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <radialGradient id="pbGold" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFF6C9"/><stop offset=".38" stop-color="#FFD24C"/><stop offset=".82" stop-color="#B3730A"/><stop offset="1" stop-color="#3B2300"/></radialGradient>
+        <radialGradient id="pbCoral" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFC7CC"/><stop offset=".45" stop-color="#FF5E6C"/><stop offset="1" stop-color="#6E1420"/></radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="27" fill="none" stroke="#4CC9FF" stroke-width="3.2" opacity=".9"/>
+      <circle cx="32" cy="32" r="27" fill="none" stroke="#A78BFA" stroke-width="1.2" opacity=".55" stroke-dasharray="5 7"/>
+      <circle cx="24" cy="24" r="4" fill="#9FB0D0" opacity=".8"/>
+      <circle cx="45" cy="20" r="3.2" fill="#9FB0D0" opacity=".8"/>
+      <circle cx="44" cy="46" r="4.6" fill="url(#pbCoral)" stroke="#FFC7CC" stroke-width="1"/>
+      <ellipse cx="42.4" cy="44" rx="1.5" ry="1.1" fill="#fff" opacity=".85"/>
+      <circle cx="27" cy="37" r="11.5" fill="url(#pbGold)" stroke="#FFF6C9" stroke-width="1.4"/>
+      <ellipse cx="23" cy="32.5" rx="4.2" ry="2.8" fill="#fff" opacity=".9" transform="rotate(-24 23 32.5)"/>
+      <path d="M8 51 Q18 59 32 59" fill="none" stroke="#4CC9FF" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>
+    </svg>`,
+    curling: `<svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="ccCap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8FE4FF"/><stop offset=".5" stop-color="#4CC9FF"/><stop offset=".78" stop-color="#A78BFA"/><stop offset="1" stop-color="#5B2DB8"/></linearGradient>
+        <radialGradient id="ccGold" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFF6C9"/><stop offset=".4" stop-color="#FFD24C"/><stop offset=".85" stop-color="#B3730A"/><stop offset="1" stop-color="#3B2300"/></radialGradient>
+      </defs>
+      <g fill="url(#ccCap)" stroke="#D7F3FF" stroke-width="1.1">
+        <path d="M32 7l5.4 6.2 7.8-2.6 1.9 8 8 1.9-2.6 7.8L58.7 32l-6.2 5.4 2.6 7.8-8 1.9-1.9 8-7.8-2.6L32 58.7l-5.4-6.2-7.8 2.6-1.9-8-8-1.9 2.6-7.8L5.3 32l6.2-5.4-2.6-7.8 8-1.9 1.9-8 7.8 2.6z"/>
+      </g>
+      <circle cx="32" cy="32" r="17.5" fill="#0C1526" stroke="#D7F3FF" stroke-width="1.4"/>
+      <circle cx="32" cy="32" r="13.5" fill="url(#ccGold)"/>
+      <circle cx="32" cy="32" r="8" fill="none" stroke="#FF5E6C" stroke-width="2.2" opacity=".85"/>
+      <ellipse cx="27" cy="26.5" rx="4.2" ry="2.6" fill="#fff" opacity=".9" transform="rotate(-24 27 26.5)"/>
+    </svg>`,
+    alkkagi: `<svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <radialGradient id="akBlue" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#D7F3FF"/><stop offset=".45" stop-color="#4CC9FF"/><stop offset="1" stop-color="#0D4C86"/></radialGradient>
+        <radialGradient id="akRed" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFD2D6"/><stop offset=".45" stop-color="#FF5E6C"/><stop offset="1" stop-color="#8E1E2E"/></radialGradient>
+      </defs>
+      <rect x="7" y="11" width="50" height="42" rx="6" fill="#1C1408" stroke="#FFD24C" stroke-width="2" opacity=".95"/>
+      <path d="M32 12V52 M8 32H56" stroke="#FFD24C" stroke-width="1.1" opacity=".4"/>
+      <path d="M24 22h16v20H24z" fill="none" stroke="#FFD24C" stroke-width=".9" opacity=".35"/>
+      <circle cx="22" cy="24" r="10.5" fill="url(#akBlue)" stroke="#D7F3FF" stroke-width="1.3"/>
+      <text x="22" y="28.2" font-size="11" font-weight="900" text-anchor="middle" fill="#062238" font-family="Noto Sans CJK KR,Malgun Gothic,sans-serif">楚</text>
+      <circle cx="42" cy="40" r="10.5" fill="url(#akRed)" stroke="#FFD2D6" stroke-width="1.3"/>
+      <text x="42" y="44.2" font-size="11" font-weight="900" text-anchor="middle" fill="#FFF3E0" font-family="Noto Sans CJK KR,Malgun Gothic,sans-serif">漢</text>
+      <circle cx="49" cy="18" r="4.2" fill="#FF5E6C" opacity=".75"/>
+      <circle cx="15" cy="46" r="4.2" fill="#4CC9FF" opacity=".75"/>
+    </svg>`
+  };
+
+  function bridge() { return window.LuckyBridge || null; }
+
+  function renderGames() {
+    const list = document.getElementById('gameList');
+    list.innerHTML = GAMES.map(g => {
+      const href = IS_APP ? g.appHref : g.webHref;
+      return `<a class="game-card" data-gid="${g.id}" href="${href}" aria-label="${g.title} 플레이">
+        <span class="gc-art">${ART[g.id] || ''}</span>
+        <span class="gc-info">
+          <span class="gc-row"><span class="gc-kicker">${g.kicker}</span>${g.live ? '<span class="gc-live">바로 플레이</span>' : ''}</span>
+          <span class="gc-title">${g.title}</span>
+          <span class="gc-desc" style="display:block">${g.desc}</span>
+          <span class="gc-meta">${g.meta.map(m => `<span class="gc-chip">${m}</span>`).join('')}</span>
+        </span>
+        <span class="gc-arrow" aria-hidden="true">›</span>
+      </a>`;
+    }).join('');
+    document.getElementById('gameCount').textContent = GAMES.length + ' GAMES';
+    list.addEventListener('click', (e) => {
+      const card = e.target.closest('.game-card');
+      if (!card) return;
+      // 네이티브 앱에서는 상대경로로 바로 이동, 웹에서는 기본 <a> 동작 유지
+      if (IS_APP) { /* 기본 앵커 이동 사용 */ }
+    });
+  }
+
+  /* ---------- 공유 (앱: 카톡 직접 / 웹: 복사 + 하단 팝업 시트) ---------- */
+  async function copyPayload(payload) {
+    try {
+      const BR = bridge();
+      if (BR && typeof BR.copy === 'function') { BR.copy(payload); return true; }
+    } catch (e) {}
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(payload); return true; }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = payload; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
+      document.body.appendChild(ta); ta.focus(); ta.select(); try { ta.setSelectionRange(0, payload.length); } catch (e) {}
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  const shareSheet = document.getElementById('shareSheet');
+  const shareSheetBadge = document.getElementById('shareSheetBadge');
+  const shareSheetLink = document.getElementById('shareSheetLink');
+  const shareSheetOther = document.getElementById('shareSheetOther');
+  let sheetTimer = null;
+
+  function openShareSheet(copied) {
+    shareSheetBadge.textContent = copied ? '링크 복사 완료! ✓' : '복사가 안 됐어요 — 길게 눌러 복사하세요';
+    shareSheetBadge.classList.toggle('warn', !copied);
+    shareSheetLink.textContent = SITE_URL;
+    shareSheetOther.hidden = !(navigator.share && typeof navigator.share === 'function');
+    shareSheet.hidden = false;
+    clearTimeout(sheetTimer);
+    requestAnimationFrame(() => shareSheet.classList.add('open'));
+  }
+  function closeShareSheet() {
+    if (shareSheet.hidden) return;
+    shareSheet.classList.remove('open');
+    sheetTimer = setTimeout(() => { shareSheet.hidden = true; }, 180);
+  }
+
+  document.getElementById('siteShareBtn').onclick = async () => {
+    try {
+      const BR = bridge();
+      if (BR && typeof BR.share === 'function') {
+        BR.share('복불복 미니게임', SHARE_TEXT, SITE_URL);
+        return;
+      }
+    } catch (e) {}
+    const ok = await copyPayload(SHARE_TEXT + '\n' + SITE_URL);
+    openShareSheet(ok);
+  };
+  document.getElementById('shareSheetBackdrop').onclick = closeShareSheet;
+  document.getElementById('shareSheetClose').onclick = closeShareSheet;
+  document.getElementById('shareSheetRecopy').onclick = async () => {
+    const ok = await copyPayload(SHARE_TEXT + '\n' + SITE_URL);
+    shareSheetBadge.textContent = ok ? '링크 복사 완료! ✓' : '복사가 안 됐어요 — 길게 눌러 복사하세요';
+    shareSheetBadge.classList.toggle('warn', !ok);
+  };
+  shareSheetOther.onclick = async () => {
+    try { await navigator.share({ title: '복불복 미니게임', text: SHARE_TEXT, url: SITE_URL }); closeShareSheet(); } catch (e) {}
+  };
+
+  renderGames();
+
+  // 안드로이드 뒤로 가기: 허브 홈 = 화면 이름 'hub' → 앱 종료
+  try { const BR = bridge(); if (BR && typeof BR.setScreen === 'function') BR.setScreen('hub'); } catch (e) {}
+
+  window.__luckyHub = { GAMES, SITE_URL, SHARE_TEXT, IS_APP, openShareSheet, closeShareSheet };
+})();
+</script>
+</body>
+</html>
