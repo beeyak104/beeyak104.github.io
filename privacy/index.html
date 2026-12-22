@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>복불복 미니게임 개인정보처리방침</title>
+<meta name="description" content="복불복 미니게임(햅틱볼 · 병뚜껑 컬링 · 팀 알까기) 개인정보처리방침">
+<meta name="theme-color" content="#0B0F1A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230B0F1A'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%234CC9FF' stroke-width='5'/%3E%3Ccircle cx='50' cy='50' r='22' fill='%23FFD24C'/%3E%3Ccircle cx='42' cy='42' r='7' fill='%23FFF6C9'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg0:#070A12; --bg1:#0B0F1A;
+  --ink:#E8EEFF; --ink2:#A9B6D9; --muted:#7684A8;
+  --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.18);
+  --cyan:#4CC9FF; --gold:#FFD24C; --coral:#FF5E6C; --mint:#3EE6B0; --violet:#A78BFA;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+*{box-sizing:border-box;}
+html,body{margin:0; padding:0;}
+body{
+  font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",system-ui,-apple-system,sans-serif;
+  background:
+    radial-gradient(900px 520px at 8% -8%, #15233F 0%, rgba(21,35,63,0) 62%),
+    radial-gradient(760px 460px at 108% 18%, #241538 0%, rgba(36,21,56,0) 58%),
+    linear-gradient(180deg, #070A12 0%, #0B0F1A 45%, #0E1322 100%);
+  color:var(--ink); line-height:1.65; font-size:15.5px;
+  min-height:100vh;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{width:100%; max-width:760px; margin:0 auto; padding:calc(22px + var(--safe-t)) 20px calc(40px + var(--safe-b));}
+.top{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:26px;}
+.brand{display:inline-flex; align-items:center; gap:9px; text-decoration:none; color:var(--ink); font-weight:900; font-size:15px; letter-spacing:.1px;}
+.logo{
+  width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+  background:radial-gradient(circle at 34% 30%, #1B2C4C 0%, #070B14 72%);
+  border:1.5px solid rgba(76,201,255,.65); box-shadow:0 0 14px rgba(76,201,255,.4);
+}
+.logo i{width:14px; height:14px; border-radius:50%; display:block;
+  background:radial-gradient(circle at 34% 30%, #FFF6C9 0%, #FFD24C 36%, #B3730A 82%, #3B2300 100%);
+  box-shadow:0 0 9px rgba(255,210,76,.7);}
+.back{
+  text-decoration:none; color:var(--ink2); font-size:12.5px; font-weight:800;
+  border:1px solid var(--line2); border-radius:999px; padding:7px 12px; background:rgba(16,22,38,.75);
+  white-space:nowrap;
+}
+.kicker{font-size:11.5px; font-weight:900; color:var(--cyan); letter-spacing:2.4px; margin:0 0 8px;}
+h1{margin:0 0 8px; font-size:clamp(26px, 6.6vw, 38px); font-weight:900; letter-spacing:-.8px; line-height:1.2;
+  text-shadow:0 0 22px rgba(76,201,255,.28);}
+.lead{margin:0 0 6px; color:var(--gold); font-weight:800; font-size:14.5px; word-break:keep-all;}
+.eff{margin:0 0 28px; color:var(--muted); font-size:12.5px; font-weight:700;}
+.card{
+  background:linear-gradient(160deg, rgba(27,37,63,.90) 0%, rgba(13,19,34,.94) 100%);
+  border:1px solid var(--line2); border-radius:20px; padding:18px 18px 16px; margin:0 0 14px;
+  box-shadow:0 10px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
+  position:relative; overflow:hidden;
+}
+.card::before{content:""; position:absolute; inset:0 0 auto 0; height:2px;
+  background:linear-gradient(90deg, var(--accent, var(--cyan)), transparent 72%); opacity:.9;}
+.card h2{
+  margin:0 0 10px; font-size:17px; font-weight:900; letter-spacing:-.2px; display:flex; align-items:center; gap:8px;
+}
+.card h2 .n{
+  flex:0 0 auto; width:24px; height:24px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center;
+  font-size:12px; font-weight:900; color:#04121E; background:var(--accent, var(--cyan));
+  box-shadow:0 0 12px color-mix(in srgb, var(--accent, var(--cyan)) 45%, transparent);
+}
+.card p{margin:0 0 8px; color:var(--ink2); font-size:14px; word-break:keep-all;}
+.card p:last-child{margin-bottom:0;}
+.card ul{margin:6px 0 8px; padding-left:18px; color:var(--ink2); font-size:14px;}
+.card li{margin:4px 0; word-break:keep-all;}
+.card b{color:var(--ink);}
+.card a{color:var(--cyan); font-weight:800; text-decoration:none; border-bottom:1px dotted rgba(76,201,255,.55); word-break:break-all;}
+.c1{--accent:var(--cyan);} .c2{--accent:var(--mint);} .c3{--accent:var(--violet);}
+.c4{--accent:var(--gold);} .c5{--accent:var(--coral);} .c6{--accent:var(--cyan);} .c7{--accent:var(--mint);}
+.pill{display:inline-block; font-size:11.5px; font-weight:900; padding:3px 9px; border-radius:999px;
+  background:rgba(62,230,176,.13); border:1px solid rgba(62,230,176,.42); color:#8FF5D8; margin:0 0 8px;}
+.pill.warn{background:rgba(255,210,76,.10); border-color:rgba(255,210,76,.4); color:#FFE38F;}
+footer{margin-top:22px; text-align:center; color:var(--muted); font-size:12px; font-weight:700; line-height:1.8;}
+footer a{color:var(--cyan); text-decoration:none; font-weight:800;}
+@media (min-width: 700px){ .wrap{padding-left:28px; padding-right:28px;} .card{padding:22px 24px 20px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="brand" href="../index.html"><span class="logo" aria-hidden="true"><i></i></span>복불복 미니게임</a>
+    <a class="back" href="../index.html">← 게임 허브로</a>
+  </div>
+
+  <p class="kicker">LUCKY MINIGAMES · PRIVACY POLICY</p>
+  <h1>복불복 미니게임 개인정보처리방침</h1>
+  <p class="lead">햅틱볼 · 병뚜껑 컬링 · 팀 알까기</p>
+  <p class="eff">시행일: 2026년 12월 23일</p>
+
+  <section class="card c1">
+    <h2><span class="n">1</span>한 줄 요약</h2>
+    <span class="pill">회원가입 · 로그인 없음</span>
+    <p>복불복 미니게임(이하 "서비스")은 별도의 <b>회원가입이나 로그인 절차가 없으며</b>, 이용자의 이름·전화번호·이메일·주소 같은 개인정보를 서버에 수집·저장하지 않습니다.</p>
+    <p>게임에서 입력한 닉네임과 설정은 이용자 기기의 브라우저 저장소에만 남고, 멀티플레이 중 방 코드와 게임 상태는 게임 진행을 위해서만 일시적으로 중계됩니다.</p>
+  </section>
+
+  <section class="card c2">
+    <h2><span class="n">2</span>기기 안에만 저장되는 정보</h2>
+    <p>서비스는 아래 정보를 이용자 기기의 로컬 저장소(<b>localStorage</b>)에 저장합니다. 이 정보는 외부 서버로 전송되지 않으며, 앱 설정이나 브라우저 데이터 삭제로 언제든 지울 수 있습니다.</p>
+    <ul>
+      <li>게임에서 입력한 <b>닉네임</b>과 선택한 병뚜껑 색 등 게임 설정</li>
+      <li>최근 참여한 방 코드·방장 대기 상태 등 게임 재접속에 필요한 값</li>
+    </ul>
+  </section>
+
+  <section class="card c3">
+    <h2><span class="n">3</span>멀티플레이 방 코드와 게임 상태</h2>
+    <p>여러 명이 함께 노는 방에서는 방 코드와 그 방의 <b>임시 게임 상태</b>(참가자 닉네임·색, 공·병뚜껑·장기말의 위치, 점수, 턴 차례 등)가 공개 MQTT 중계 서버를 통해 참여자 간에 동기화됩니다.</p>
+    <p>이 데이터는 해당 게임 방이 진행되는 동안에만 중계되며, 서비스 운영자가 별도의 데이터베이스에 저장·보관하지 않습니다. 방을 나가면 더 이상 전송되지 않습니다.</p>
+  </section>
+
+  <section class="card c4">
+    <h2><span class="n">4</span>광고 (Google AdMob)</h2>
+    <p>앱 버전은 <b>Google AdMob</b> 광고를 화면 하단에 표시합니다. 광고 제공 과정에서 Google 및 광고 파트너가 아래와 같은 정보를 처리할 수 있으며, 이는 Google의 개인정보처리방침과 광고 정책을 따릅니다.</p>
+    <ul>
+      <li>광고 식별자(Android 광고 ID), 기기 정보(모델·운영체제·언어 등), 대략적인 지역, IP 주소</li>
+      <li>광고 노출·클릭 등 광고 상호작용 기록</li>
+    </ul>
+    <p>자세한 내용은 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 개인정보처리방침</a> 및 <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer">Google 광고 정책</a>에서 확인할 수 있습니다. 기기의 광고 설정에서 <b>맞춤 광고 선택 해제·광고 ID 재설정</b>을 할 수 있습니다.</p>
+    <p class="pill warn">웹 버전에는 광고가 표시되지 않습니다.</p>
+  </section>
+
+  <section class="card c5">
+    <h2><span class="n">5</span>앱 권한</h2>
+    <p>복불복 미니게임 앱은 아래 기능에만 권한을 사용하며, 연락처·사진·위치·마이크·카메라에는 접근하지 않습니다.</p>
+    <ul>
+      <li><b>인터넷 · 네트워크 상태</b>: 멀티플레이 연결 및 광고 표시</li>
+      <li><b>진동</b>: 공을 쳐냈을 때·피격 시 햅틱 피드백</li>
+      <li><b>광고 ID</b>: Google AdMob 광고 표시</li>
+    </ul>
+  </section>
+
+  <section class="card c6">
+    <h2><span class="n">6</span>제3자 제공 및 아동의 개인정보</h2>
+    <p>서비스는 이용자의 개인정보를 판매하거나 제3자에게 제공하지 않습니다. 광고 표시를 위한 Google의 처리는 위 4항을 따릅니다.</p>
+    <p>서비스는 만 14세 미만 아동을 주 대상으로 하지 않으며, 아동으로부터 개인정보를 고의로 수집하지 않습니다.</p>
+  </section>
+
+  <section class="card c7">
+    <h2><span class="n">7</span>문의 및 방침 변경</h2>
+    <p>개인정보처리방침과 관련한 문의는 아래 이메일로 보내 주세요.</p>
+    <p>📮 <a href="mailto:dlrtn104@gmail.com">dlrtn104@gmail.com</a></p>
+    <p>이 방침이 바뀌면 이 페이지에 변경 내용과 시행일을 표시합니다. 시행일: <b>2026년 12월 23일</b></p>
+  </section>
+
+  <footer>
+    <b>복불복 미니게임</b> · 햅틱볼 · 병뚜껑 컬링 · 팀 알까기<br>
+    <a href="../index.html">게임 허브로 돌아가기</a>
+  </footer>
+</div>
+</body>
+</html>

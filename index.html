@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>복불복 미니게임 — 햅틱볼 · 병뚜껑 컬링 · 실시간 알까기</title>
-<meta name="description" content="친구들과 링크 하나로 바로 한 판! 햅틱볼 · 병뚜껑 컬링 · 실시간 알까기 — 설치·가입 없이 이름만 넣고 참여하는 복불복 멀티 미니게임 아케이드">
+<title>복불복 미니게임 — 햅틱볼 · 병뚜껑 컬링 · 팀 알까기</title>
+<meta name="description" content="친구들과 링크 하나로 바로 한 판! 햅틱볼 · 병뚜껑 컬링 · 팀 알까기 — 설치·가입 없이 이름만 넣고 참여하는 복불복 멀티 미니게임 아케이드">
 <meta name="theme-color" content="#0B0F1A">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="복불복 미니게임">
 <meta property="og:title" content="복불복 미니게임 — 같이 하자!">
-<meta property="og:description" content="햅틱볼 · 병뚜껑 컬링 · 실시간 알까기! 링크 하나로 친구들과 바로 한 판 — 설치·가입 없이 이름만 넣고 참여">
+<meta property="og:description" content="햅틱볼 · 병뚜껑 컬링 · 팀 알까기! 링크 하나로 친구들과 바로 한 판 — 설치·가입 없이 이름만 넣고 참여">
 <meta property="og:image" content="https://beeyak104.github.io/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://beeyak104.github.io/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="복불복 미니게임 — 같이 하자!">
-<meta name="twitter:description" content="햅틱볼 · 병뚜껑 컬링 · 실시간 알까기! 링크 하나로 친구들과 바로 한 판">
+<meta name="twitter:description" content="햅틱볼 · 병뚜껑 컬링 · 팀 알까기! 링크 하나로 친구들과 바로 한 판">
 <meta name="twitter:image" content="https://beeyak104.github.io/og.png?v=3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230B0F1A'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%234CC9FF' stroke-width='5'/%3E%3Ccircle cx='50' cy='50' r='22' fill='%23FFD24C'/%3E%3Ccircle cx='42' cy='42' r='7' fill='%23FFF6C9'/%3E%3C/svg%3E">
 <style>
@@ -159,6 +159,7 @@ h1,h2,h3,p{margin:0; padding:0;}
 }
 .hub-foot{margin-top:18px; text-align:center; font-size:11px; font-weight:700; color:var(--muted); line-height:1.7; word-break:keep-all;}
 .hub-foot b{color:var(--ink2);}
+.hub-foot a{color:var(--cyan); font-weight:800; text-decoration:none; border-bottom:1px dotted rgba(76,201,255,.55);}
 
 /* ===== bottom share sheet (dark glass) ===== */
 .sheet{position:fixed; inset:0; z-index:120; display:flex; align-items:flex-end; justify-content:center;}
@@ -240,7 +241,8 @@ h1,h2,h3,p{margin:0; padding:0;}
 
   <div class="hub-foot">
     <b>복불복 미니게임</b> · 친구가 링크를 누르면 바로 이 화면으로 와요<br>
-    각 게임 방에서 「💬 카톡으로 링크 뿌리기」로 친구를 초대하세요
+    각 게임 방에서 「💬 카톡으로 링크 뿌리기」로 친구를 초대하세요<br>
+    <a href="privacy/index.html">개인정보처리방침</a>
   </div>
 </div>
 
@@ -266,7 +268,7 @@ h1,h2,h3,p{margin:0; padding:0;}
 (() => {
   'use strict';
   const SITE_URL = 'https://beeyak104.github.io/';
-  const SHARE_TEXT = '🎮 복불복 미니게임 같이 하자!\n햅틱볼 · 병뚜껑 컬링 · 실시간 알까기 — 링크만 누르면 이름만 넣고 바로 참여!';
+  const SHARE_TEXT = '🎮 복불복 미니게임 같이 하자!\n햅틱볼 · 병뚜껑 컬링 · 팀 알까기 — 링크만 누르면 이름만 넣고 바로 참여!';
   const IS_APP = location.hostname === 'appassets.androidplatform.net' || !!window.LuckyBridge;
 
   /* ★ 게임 추가는 이 배열에 항목 하나만 넣으면 카드·링크가 자동 생성된다 */
@@ -285,18 +287,18 @@ h1,h2,h3,p{margin:0; padding:0;}
       id: 'curling',
       title: '병뚜껑 컬링',
       kicker: 'CAP CURLING',
-      desc: '병뚜껑을 튕겨 하우스 한가운데로! 움직이는 바를 넘겨 쳐낼 수 있어요 · 3판 2선승.',
-      meta: ['2~8명', '3판 2선승', '움직이는 바'],
+      desc: '병뚜껑을 튕겨 하우스 한가운데로! 긴 테이블의 움직이는 바를 피해 쳐내고, 판 밖으로 떨어지면 탈락 · 3판 2선승.',
+      meta: ['2~8명', '3판 2선승', '긴 맵 · 바 2개'],
       live: true,
       appHref: 'curling/index.html',
       webHref: 'curling/index.html'
     },
     {
       id: 'alkkagi',
-      title: '실시간 알까기',
-      kicker: 'REALTIME ALKKAGI',
-      desc: '턴 없이 실시간으로! 청(楚) vs 적(漢)으로 나눠 장기말을 쳐서 상대 말을 모두 판 밖으로 떨어뜨려라. 떨어진 말은 포로석에 차곡차곡!',
-      meta: ['청 vs 적', '턴 없음', '포로석'],
+      title: '팀 알까기',
+      kicker: 'TEAM ALKKAGI',
+      desc: '청팀(楚) vs 적팀(漢) 15초 턴제! 번갈아 장기말을 쳐서 상대 말을 모두 판 밖으로 떨어뜨려라. 매 판 랜덤 장애물 맵 4종(성문·십자로·협곡·쌍벽)!',
+      meta: ['청 vs 적', '15초 턴제', '랜덤 맵 4종'],
       live: true,
       appHref: 'alkkagi/index.html',
       webHref: 'alkkagi/index.html'
