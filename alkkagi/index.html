@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>실시간 팀 알까기 — 링크로 같이 하는 실시간 장기판 알까기</title>
-<meta name="description" content="턴 없이 실시간으로! 청팀(楚) vs 적팀(漢)으로 나눠 자기 장기말을 손가락으로 쳐서 상대 말을 모두 장기판 밖으로 떨어뜨려라. 떨어진 말은 포로석에 차곡차곡! (2~8명)">
+<title>팀 알까기 — 턴제로 청팀 vs 적팀 · 랜덤 장애물 맵 4종</title>
+<meta name="description" content="턴제로 번갈아! 청팀(楚) vs 적팀(漢)으로 나눠 장기말을 손가락으로 쳐서 상대 말을 모두 장기판 밖으로 떨어뜨려라. 매 판 랜덤 장애물 맵 4종(성문·십자로·협곡·쌍벽), 15초 턴제! (2~8명)">
 <meta name="theme-color" content="#0B0F1A">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="실시간 팀 알까기">
-<meta property="og:title" content="실시간 팀 알까기 — 같이 하자!">
-<meta property="og:description" content="턴 없이 실시간으로! 청팀(楚) vs 적팀(漢)으로 나눠 자기 장기말을 손가락으로 쳐서 상대 말을 모두 장기판 밖으로 떨어뜨려라. 떨어진 말은 포로석에 차곡차곡! (2~8명)">
-<meta property="og:image" content="https://beeyak104.github.io/alkkagi/og.png?v=2">
+<meta property="og:site_name" content="팀 알까기">
+<meta property="og:title" content="팀 알까기 — 같이 하자!">
+<meta property="og:description" content="턴제로 번갈아! 청팀(楚) vs 적팀(漢)으로 나눠 장기말을 쳐서 상대 말을 모두 장기판 밖으로! 랜덤 장애물 맵 4종(성문·십자로·협곡·쌍벽), 15초 턴제!">
+<meta property="og:image" content="https://beeyak104.github.io/alkkagi/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://beeyak104.github.io/alkkagi/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="실시간 팀 알까기 — 같이 하자!">
-<meta name="twitter:description" content="턴 없이 실시간으로! 청팀(楚) vs 적팀(漢)으로 나눠 자기 장기말을 손가락으로 쳐서 상대 말을 모두 장기판 밖으로 떨어뜨려라. 떨어진 말은 포로석에 차곡차곡! (2~8명)">
-<meta name="twitter:image" content="https://beeyak104.github.io/alkkagi/og.png?v=2">
+<meta name="twitter:title" content="팀 알까기 — 같이 하자!">
+<meta name="twitter:description" content="턴제로 번갈아! 청팀(楚) vs 적팀(漢) 장기판 알까기 — 랜덤 장애물 맵 4종, 15초 턴제!">
+<meta name="twitter:image" content="https://beeyak104.github.io/alkkagi/og.png?v=3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230B0F1A'/%3E%3Cpolygon points='32,12 68,12 88,32 88,68 68,88 32,88 12,68 12,32' fill='%23F3E4C2' stroke='%234CC9FF' stroke-width='7'/%3E%3Ctext x='50' y='68' font-size='50' font-weight='900' text-anchor='middle' fill='%231E5FA8' font-family='Noto Sans CJK KR,Malgun Gothic,sans-serif'%3E%E6%A5%9A%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -27,8 +27,8 @@
   <header id="topbar">
     <div class="top-left">
       <a id="hubBtn" class="hub-btn" href="../index.html" aria-label="복불복 미니게임 홈으로">← 미니게임 홈</a>
-      <button id="brandBtn" class="brand" type="button" aria-label="실시간 팀 알까기 홈으로">
-        <span class="brand-ico"><i>楚</i></span><span class="brand-txt">실시간 알까기</span>
+      <button id="brandBtn" class="brand" type="button" aria-label="팀 알까기 홈으로">
+        <span class="brand-ico"><i>楚</i></span><span class="brand-txt">팀 알까기</span>
       </button>
     </div>
     <div class="top-right">
@@ -43,9 +43,9 @@
       <div id="homePick">
         <div class="hero">
           <div class="hero-orb" aria-hidden="true"><i>楚</i><b>漢</b></div>
-          <div class="hero-kicker">REALTIME ALKKAGI · ARCADE</div>
-          <h1>실시간 알까기</h1>
-          <p class="hero-sub">턴 없이 실시간! 청팀(楚) vs 적팀(漢) · 링크로 친구와 한 판!</p>
+          <div class="hero-kicker">TEAM ALKKAGI · TURN-BASED ARCADE</div>
+          <h1>팀 알까기</h1>
+          <p class="hero-sub">청팀(楚) vs 적팀(漢) 턴제! 랜덤 장애물 맵 4종 · 링크로 친구와 한 판!</p>
         </div>
         <div class="game-list" id="gameList"></div>
         <div class="code-box card">
@@ -63,7 +63,7 @@
         <div class="picked-card card" id="pickedCard"></div>
         <button id="makeRoomBtn" class="btn btn-primary btn-xl" type="button">방 만들기 🎉</button>
         <button id="soloBtn" class="btn btn-ghost btn-xl" type="button">혼자 테스트 ▶</button>
-        <div class="solo-hint">청팀(楚) 나 vs 적팀(漢) AI 봇 — 턴 없이 실시간 동시 발사로 바로 연습!</div>
+        <div class="solo-hint">청팀(楚) 나 vs 적팀(漢) AI 봇 — 15초 턴제로 번갈아 발사! 장애물 맵 포함</div>
         <div class="or-line"><span>또는</span></div>
         <div class="code-box card">
           <div class="code-box-title">친구가 알려 준 방 코드로 입장</div>
@@ -141,11 +141,11 @@
       <div class="rules card">
         <div class="rules-title">이렇게 놀아요</div>
         <ul>
-          <li><span class="r-ico">⚡</span><span><b>턴 없음 · 실시간!</b> 카운트다운 후 양 팀이 동시에 자기 말을 쓸어(플릭) 발사해요</span></li>
-          <li><span class="r-ico">👆</span><span>내 말(금색 링)을 잡고 원하는 방향으로 <b>쓸어서 놓으면</b> 그 방향·세기로 날아가요</span></li>
-          <li><span class="r-ico">💥</span><span>말마다 짧은 <b>쿨타임 0.7초</b>(원형 게이지) — 왕·車는 무겁고 兵·卒은 가벼워요</span></li>
-          <li><span class="r-ico">💧</span><span>장기판 사방 모두 낭떠러지! 상대 말을 떨어뜨리면 <b>반대 팀 포로석</b>에 차곡차곡 쌓여요</span></li>
-          <li><span class="r-ico">🏆</span><span>상대 팀 말이 <b>0개</b>가 되면 팀 승리! 최다 포로 획득자가 <b>MVP</b></span></li>
+          <li><span class="r-ico">🎯</span><span><b>턴제!</b> 청팀 → 적팀 번갈아, 팀 안에서도 순번대로 <b>한 명씩 15초 안에 한 번 발사</b>해요</span></li>
+          <li><span class="r-ico">👆</span><span><b>내 차례일 때만</b> 내 말(금색 링)을 잡고 원하는 방향으로 <b>쓸어서 놓으면</b> 그 방향·세기로 발사!</span></li>
+          <li><span class="r-ico">💨</span><span>발사한 말이 <b>완전히 멈추면 다음 차례</b>로! 15초를 넘기면 ⏰ <b>자동 패스</b></span></li>
+          <li><span class="r-ico">🧱</span><span>매 판 랜덤 장애물 맵 4종(성문·십자로·협곡·쌍벽) — 돌기둥 · 반사 범퍼 · 바리케이드에 <b>"깡!"</b> 튕겨요</span></li>
+          <li><span class="r-ico">💧</span><span>장기판 사방 모두 낭떠러지! 상대 말을 떨어뜨리면 <b>반대 팀 포로석</b>에 차곡차곡 → 상대 말 <b>0개</b>면 팀 승리! <b>MVP</b>는 최다 포로</span></li>
         </ul>
       </div>
 
@@ -168,9 +168,10 @@
 
       <div id="boardWrap">
         <canvas id="board"></canvas>
+        <div id="mapBadge" class="map-badge" hidden>🗺 성문</div>
         <div id="countdown" class="countdown" hidden>
           <div class="cd-num" id="cdNum">3</div>
-          <div class="cd-sub" id="cdSub">턴 없이 동시에 발사!</div>
+          <div class="cd-sub" id="cdSub">🗺 장애물 맵 · 턴제 15초!</div>
         </div>
         <div id="spectateTag" class="spectate-tag" hidden>관전 중 👀 다음 판을 기다려요</div>
         <div id="hintBar" class="hint-bar">👆 내 말(금색 링)을 잡고 쓸어서 놓으면 그 방향으로 발사!</div>
@@ -186,7 +187,7 @@
 
       <div id="resultOverlay" class="result" hidden>
         <div class="result-card card">
-          <div class="result-kicker" id="resultKicker">실시간 팀 알까기 · 결과</div>
+          <div class="result-kicker" id="resultKicker">팀 알까기 · 결과</div>
           <div class="result-winner" id="resultWinner">🏆</div>
           <div class="result-sub" id="resultSub"></div>
           <div class="mvp-card" id="mvpCard"></div>

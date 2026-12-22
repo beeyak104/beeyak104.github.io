@@ -1,29 +1,31 @@
 /* ============================================================
-   실시간 팀 알까기 (REALTIME ALKKAGI) — app.js (v1.1.0)
+   팀 알까기 (TEAM ALKKAGI) — app.js (v1.2.0)
    서버 없이 공개 MQTT-over-WSS 릴레이(mesh)로 방을 동기화한다.
-   방장(방을 만든 사람)이 장기말 물리(발사·탄성 충돌·마찰 감속·판 밖 낙하·포로 집계)를
-   돌리고 16Hz 스냅샷을 publish하면, 참가자들은 보간해서 그리고 자기 말을 잡아
-   'flick'을 보낸다. **턴제 없음 — 양 팀 동시 실시간 알까기!**
+   방장(방을 만든 사람)이 장기말 물리(발사·탄성 충돌·장애물 반사·마찰 감속·판 밖 낙하·포로 집계)와
+   턴 진행을 돌리고 16Hz 스냅샷을 publish하면, 참가자들은 보간해서 그리고 자기 차례에만
+   자기 말을 잡아 'flick'을 보낸다. **v1.2.0 — 턴제(청팀 ↔ 적팀 교대) + 랜덤 장애물 맵 4종!**
 
    규칙
    - 로비에서 청팀(楚) / 적팀(漢) 선택(기본 자동 균형 배정). 팀당 7말:
      楚/漢(왕) 1 + 車 2 + 馬·象 2 + 兵/卒 2 — 팀원에게 공평하게 나눠 배정(내 말=금색 링).
-   - 카운트다운 3·2·1·출발! 후 턴 없이 실시간으로 자기 말을 잡고 쓸어(플릭) 발사.
-     말마다 짧은 개별 쿨타임(0.7초, 원형 게이지) · 도착 예측선 없음(방향 화살표+세기%만).
+   - 카운트다운 3·2·1·출발! 후 **턴제**: 청팀 → 적팀 → 청팀… 교대(팀 안에서도 순번대로 한 명씩).
+     내 차례에만 내 말을 한 번 쓸어(플릭) 발사 → 모든 말이 완전히 멈추면(settle) 다음 차례로.
+     턴 타이머 15초(초과 시 자동 패스). 도착 예측선 없음(방향 화살표+세기%만).
+   - 매 판 mapSeed로 랜덤 장애물 맵 4종 선택(성문·십자로·협곡·쌍벽) — 방장·게스트 동일 맵 동기화.
+     돌기둥·반사 범퍼·바리케이드와 탄성 충돌("깡!"), 반사 범퍼는 반발력 1.15로 통통.
    - 장기판 100×112(9×10 교차선 + 궁성 X), 사방 모두 낙떠러지(OUT).
      왕·車는 크고 무겁고 兵·卒은 작고 가볍다(질량 비례).
    - 판 밖으로 떨어지면 낙하 + "뚝!" → 반대 팀 포로석(상단=漢 포로석, 하단=楚 포로석)에 착착.
    - 상대 팀 말이 0개가 되면 즉시 팀 승리! 결과: 승리 팀 + MVP 최다 포로 + 한 판 더/링크 공유.
-   - 혼자 테스트: 나는 청팀(楚), AI 봇이 적팀(漢)으로 실시간 동시 공격!
+   - 혼자 테스트: 나는 청팀(楚), AI 봇이 적팀(漢)으로 턴제 대결(봇은 0.9~1.3초 뒤 장애물을 피해/튕겨 조준).
    - v1.1.0: 로비에서 방장이 [+ 청팀 봇] / [+ 적팀 봇] 추가 · 봇 행 [✕] 제거 (사람+봇 혼합 멀티).
-     봇은 항상 자동 레디 ✓, 팀당 최대 7명(7말), 플레이 중에는 방장이 봇 말을 0.6~1.1초 간격으로 발사 시뮬레이션.
    - 방장 자동 레디, 링크로 이름만 넣고 입장, 카톡 직접 공유(앱)/하단 공유 시트(웹).
    ============================================================ */
 (() => {
 'use strict';
 
 /* ---------- constants ---------- */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const PUBLIC_URL = 'https://beeyak104.github.io/alkkagi/';
 const TOPIC_BASE = 'alkkagi/v1/';
 
@@ -38,8 +40,13 @@ const DECEL = 78;                 // 마찰 감속 (유닛/초^2)
 const MAX_V = 150, MIN_V = 40;    // 발사 속도 범위
 const MIN_DRAG = 4, MAX_DRAG = 28; // 쓸기 길이(유닛) → 세기
 const STOP_V = 2.0, REST = 0.94;  // 정지 판정 속도 / 말끼리 반발계수
-const COOL_MS = 700;              // 말마다 개별 쿨타임
+const COOL_MS = 700;              // 말마다 개별 쿨타임(하위 호환 상수 — 턴제에선 턴 사이에 충분히 지남)
 const TOUCH_PAD = 12;             // 잡기 터치 여유(유닛)
+const TURN_MS = 15000;            // 턴 타이머 15초 (초과 시 자동 패스)
+const SETTLE_MS = 420;            // 모든 말이 멈춘 뒤 다음 차례로 넘어가기까지 여유
+const BOT_TURN_MIN = 900, BOT_TURN_MAX = 1300; // 봇 턴: 0.9~1.3초 뒤 조준·발사
+const OBS_MAX_HITS = 12;          // 한 발사에서 장애물 반사 횟수 상한(무한 튕김 방지)
+const TURN_FIRE_GRACE = 350;      // 턴 종료 직후 네트워크 지연 관용(ms)
 const MAX_PLAYERS = 14;           // 로스터 상한 = 팀당 7 × 2 (사람 + 봇)
 const TEAM_MAX = 7;               // 팀당 최대 7명(7말)
 const HUMAN_MAX = 8;              // 사람 참가자는 기존처럼 최대 8명
@@ -77,6 +84,62 @@ const PIECE_TPL = [
   { idx: 5, kind: 'pawn',  pos: { blue: [3, 5], red: [3, 4] } },
   { idx: 6, kind: 'pawn',  pos: { blue: [5, 5], red: [5, 4] } }
 ];
+/* ---------- v1.2.0: 장애물 맵 프리셋 4종 (매 판 mapSeed로 랜덤 선택 · 방장·게스트 동기화) ----------
+   좌표는 장기판 월드 좌표(100×112). 초기 말 배치와 겹치지 않도록 검증된 위치만 사용한다.
+   t: pillar(네온 돌기둥·원) · bumper(반사 범퍼·원·반발 1.15) · wall(빗각 바리케이드·회전 사각) · block(사각 석재) */
+const D2R = Math.PI / 180;
+const OBS_REST = { pillar: 1.0, bumper: 1.15, wall: 0.92, block: 0.92 };
+const MAPS = [
+  {
+    id: 'gate', name: '성문', badge: '🗺 성문',
+    obstacles: [
+      { t: 'pillar', x: 28.5, y: 56, r: 4.0 },
+      { t: 'pillar', x: 71.5, y: 56, r: 4.0 },
+      { t: 'bumper', x: 15.5, y: 56, r: 3.1 },
+      { t: 'bumper', x: 84.5, y: 56, r: 3.1 }
+    ]
+  },
+  {
+    id: 'cross', name: '십자로', badge: '🗺 십자로',
+    obstacles: [
+      { t: 'block', x: 50, y: 56, w: 8.4, h: 8.4, angle: 0 },
+      { t: 'pillar', x: 15.5, y: 84.5, r: 3.8 },
+      { t: 'pillar', x: 84.5, y: 27.5, r: 3.8 }
+    ]
+  },
+  {
+    id: 'canyon', name: '협곡', badge: '🗺 협곡',
+    obstacles: [
+      { t: 'wall', x: 50, y: 17.89, w: 30, h: 3.2, angle: -18 * D2R },
+      { t: 'wall', x: 50, y: 94.11, w: 30, h: 3.2, angle: 18 * D2R },
+      { t: 'bumper', x: 50, y: 56, r: 3.4 }
+    ]
+  },
+  {
+    id: 'twin', name: '쌍벽', badge: '🗺 쌍벽',
+    obstacles: [
+      { t: 'wall', x: 23, y: 56, w: 17, h: 3.2, angle: 0 },
+      { t: 'wall', x: 77, y: 56, w: 17, h: 3.2, angle: 0 },
+      { t: 'bumper', x: 11, y: 11, r: 3.0 },
+      { t: 'bumper', x: 89, y: 101, r: 3.0 }
+    ]
+  }
+];
+function mapIdxFromSeed(seed) { return ((Math.floor(Number(seed) || 0) % MAPS.length) + MAPS.length) % MAPS.length; }
+function curMap() { return MAPS[mapIdxFromSeed(S.mapSeed)]; }
+function curObstacles() { return curMap().obstacles; }
+function pickMapSeed() {
+  const prev = mapIdxFromSeed(S.mapSeed);
+  let mi = Math.floor(Math.random() * MAPS.length);
+  if (mi === prev) mi = (mi + 1 + Math.floor(Math.random() * (MAPS.length - 1))) % MAPS.length;
+  return Math.floor(Math.random() * 100000) * MAPS.length + mi;
+}
+function obsRest(o) { return OBS_REST[o && o.t] != null ? OBS_REST[o.t] : 0.94; }
+function obsRadius(o) {
+  if (o.t === 'pillar' || o.t === 'bumper') return o.r;
+  return Math.hypot(o.w, o.h) / 2;
+}
+
 /* 팀원 수(1~7)별 공평 배분 — [플레이어 순번] → 나눠 받는 말 인덱스들 */
 const DEALS = {
   1: [[0, 1, 2, 3, 4, 5, 6]],
@@ -89,7 +152,7 @@ const DEALS = {
 };
 
 const GAMES = [
-  { id: 'alkkagi', title: '실시간 팀 알까기', desc: '청팀(楚) vs 적팀(漢) — 턴 없이 실시간으로 장기말을 쳐서 상대 말을 모두 장기판 밖으로! 로비에서 봇도 추가 가능', tag: '2~8명 + 봇 · 팀전 · 턴 없는 실시간', available: true }
+  { id: 'alkkagi', title: '팀 알까기', desc: '청팀(楚) vs 적팀(漢) — 턴제로 번갈아 장기말을 쳐서 상대 말을 모두 장기판 밖으로! 랜덤 장애물 맵 4종 · 로비에서 봇도 추가 가능', tag: '2~8명 + 봇 · 팀전 · 턴제 15초 · 맵 4종', available: true }
 ];
 
 /* ---------- tiny helpers ---------- */
@@ -141,8 +204,11 @@ const S = {
   /* 경기 상태 */
   phase: 'lobby',            // lobby | count | playing | over
   players: [], lastSeen: {},
-  pieces: [],                // {id, kind, team, owner, ch, x, y, vx, vy, r, mass, alive, coolUntil, lastHitBy, deadSeq}
+  pieces: [],                // {id, kind, team, owner, ch, x, y, vx, vy, r, mass, alive, coolUntil, lastHitBy, deadSeq, obsHits}
   winner: null, mvp: null,
+  /* v1.2.0: 랜덤 장애물 맵 시드 + 턴 상태 */
+  mapSeed: 0,
+  turn: null,                // { order:[pid...], i, n, pid, team, fired, endsAt, botAt, settleAt, firedAt } (손님은 표시용 미러)
   /* 카운트다운 */
   cdT0: 0, cdShown: '',
   /* 네트워크 */
@@ -176,6 +242,7 @@ const scoreStrip = $('scoreStrip');
 const resultOverlay = $('resultOverlay'), resultKicker = $('resultKicker'), resultWinner = $('resultWinner'), resultSub = $('resultSub');
 const mvpCard = $('mvpCard'), rankList = $('rankList'), rematchBtn = $('rematchBtn'), resultShareBtn = $('resultShareBtn'), resultHint = $('resultHint');
 const netPill = $('netPill'), netPillTxt = $('netPillTxt'), roomPill = $('roomPill');
+const mapBadge = $('mapBadge');
 const toastEl = $('toast'), copyModal = $('copyModal'), copyModalText = $('copyModalText');
 
 /* ---------- small utilities ---------- */
@@ -211,7 +278,7 @@ function shareLink() {
   return base + '?room=' + (S.room || '');
 }
 function shareText() {
-  return `⚔️ 실시간 팀 알까기 같이 하자!\n청팀(楚) vs 적팀(漢) — 턴 없이 실시간으로 장기말을 쳐서 상대 말을 모두 장기판 밖으로!\n방 코드: ${S.room}`;
+  return `⚔️ 팀 알까기 같이 하자!\n청팀(楚) vs 적팀(漢) — 턴제로 번갈아 장기말을 쳐서 상대 말을 모두 장기판 밖으로! 장애물 맵 4종 🗺\n방 코드: ${S.room}`;
 }
 
 /* ---------- bridge / host flag (localStorage 2시간 백업) ---------- */
@@ -305,6 +372,22 @@ const Sound = (() => {
     go() { tone(880, 1320, 0.22, 'triangle', 0.12); tone(660, 990, 0.16, 'square', 0.04, 0.05); },
     win() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, f, 0.18, 'triangle', 0.1, i * 0.1)); },
     lose() { [440, 392, 330, 262].forEach((f, i) => tone(f, f, 0.2, 'triangle', 0.085, i * 0.13)); },
+    /* v1.2.0: 장애물 충돌 "깡!"(돌기둥·벽) / 반사 범퍼 "통통!" */
+    knock(p, kind) {
+      p = p == null ? 0.5 : p;
+      if (kind === 'bumper') {
+        tone(520 + 180 * p, 980 + 320 * p, 0.14, 'sine', 0.075 + 0.045 * p);
+        tone(1480, 2100, 0.07, 'triangle', 0.03 + 0.03 * p, 0.02);
+        noise(0.03, 0.03 + 0.02 * p, 2400, 1.4);
+      } else {
+        tone(1380 + 520 * p, 760, 0.06, 'square', 0.042 + 0.05 * p);
+        tone(300 + 120 * p, 150, 0.11, 'triangle', 0.06 + 0.06 * p);
+        tone(2300, 1500, 0.04, 'sawtooth', 0.022 + 0.03 * p);
+        noise(0.04, 0.035 + 0.045 * p, 2000 + 700 * p, 1.5);
+      }
+    },
+    /* 내 차례 알림 — 밝은 두 음 */
+    myturn() { tone(880, 1175, 0.11, 'triangle', 0.105); tone(1175, 1568, 0.14, 'triangle', 0.085, 0.085); },
     join() { tone(520, 780, 0.12, 'sine', 0.09); },
     ready(on) { if (on) { tone(700, 940, 0.1, 'sine', 0.09); tone(940, 1180, 0.1, 'sine', 0.08, 0.08); } else tone(520, 390, 0.09, 'sine', 0.07); },
     team() { tone(540, 760, 0.1, 'sine', 0.08); }
@@ -422,6 +505,8 @@ function hostBeginMatch() {
   if (!S.isHost) return;
   for (const p of S.players) { if (!p.left) { p.captures = 0; p.inM = true; } }
   S.winner = null; S.mvp = null;
+  /* v1.2.0: 매 판 랜덤 장애물 맵(mapSeed) — 방장·게스트 동일 맵 동기화 */
+  S.mapSeed = pickMapSeed();
   hostStartCountdown();
 }
 
@@ -454,7 +539,7 @@ function hostStartCountdown() {
   const now = performance.now();
   hostBuildPieces();
   S.phase = 'count'; S.cdEnd = now + CD_TOTAL; S.cdT0 = now; S.cdShown = '';
-  S.winner = null; S.mvp = null;
+  S.winner = null; S.mvp = null; S.turn = null;
   HOST.cdEnd = S.cdEnd; HOST.lastTick = 0; HOST.fallN = 0; HOST.snapSeq = 0; HOST.botAt = 0;
   for (const p of S.players) if (p.bot) p.botAt = 0;
   S.snaps = []; S.fastSnapUntil = 0; S.lastSnapAt = 0; S.localCool = new Map();
@@ -470,14 +555,14 @@ function hostBeginPlay() {
   S.phase = 'playing';
   HOST.lastTick = now; HOST.snapSeq = 0;
   HOST.botAt = 0;
-  /* 모든 봇(혼자 테스트 AI 봇 + 로비에서 추가한 봇)의 첫 발사 예약: 0.6~1.1초 */
-  for (const p of S.players) {
-    if (p.bot && !p.left && p.inM !== false) p.botAt = now + BOT_GAP_MIN + Math.random() * (BOT_GAP_MAX - BOT_GAP_MIN);
-  }
+  /* v1.2.0: 턴제 — 청팀 ↔ 적팀 교대, 팀 안에서도 좌석 순번대로 한 명씩. 첫 팀은 랜덤. */
+  S.turn = { order: buildTurnOrder(), i: 0, n: 0, pid: null, team: null, fired: false, endsAt: 0, botAt: 0, settleAt: 0, firedAt: 0 };
   S.snaps = [];
-  bcastState(); syncScreenFromPhase(); onRosterChanged();
   fxBroadcast({ k: 'go' }, false);
+  hostBeginTurn(0, now);
+  syncScreenFromPhase(); onRosterChanged();
   Sound.ensure(); vibrate(24);
+  if (NET.room) sendSnap(now);
 }
 
 /* 결과 → 한 판 더: 멀티는 로비로, 솔로는 바로 새 카운트다운 */
@@ -490,7 +575,7 @@ function doRematch() {
 }
 function hostRematchToLobby() {
   if (!S.isHost || S.phase !== 'over') return;
-  S.phase = 'lobby'; S.winner = null; S.mvp = null;
+  S.phase = 'lobby'; S.winner = null; S.mvp = null; S.turn = null;
   S.pieces = []; S.snaps = []; S.winner = null;
   clearViewFx();
   S.resultKey = ''; S.resultSoundKey = ''; S.lastStripHTML = ''; S.lastHint = ''; S.lastCapSig = '';
@@ -502,7 +587,92 @@ function hostRematchToLobby() {
 }
 
 /* ============================================================
-   HOST PHYSICS — 실시간 동시 알까기 (authoritative)
+   v1.2.0 TURN ENGINE — 턴제 (청팀 ↔ 적팀 교대 · 15초 타이머 · settle 후 전환)
+   ============================================================ */
+/* 턴 순서: 청팀/적팀 명단을 서로 엇갈리게 (시작 팀은 랜덤). 팀 인원이 다르면 적은 팀은 순환. */
+function buildTurnOrder() {
+  const blue = activePlayers().filter(p => p.team === 'blue').sort((a, b) => a.seat - b.seat).map(p => p.id);
+  const red = activePlayers().filter(p => p.team === 'red').sort((a, b) => a.seat - b.seat).map(p => p.id);
+  if (!blue.length || !red.length) return blue.concat(red);
+  const firstIsBlue = Math.random() < 0.5;
+  const first = firstIsBlue ? blue : red, second = firstIsBlue ? red : blue;
+  const n = Math.max(first.length, second.length), order = [];
+  for (let i = 0; i < n; i++) { order.push(first[i % first.length]); order.push(second[i % second.length]); }
+  return order;
+}
+function playerHasMoves(pid) {
+  const p = findP(pid);
+  if (!p || p.left || p.inM === false) return false;
+  return S.pieces.some(pc => pc.alive && pc.owner === pid);
+}
+/* 현재 턴 시작 — 시작 인덱스부터 살아 있는 말을 가진 다음 사람을 찾아 15초 타이머를 건다 */
+function hostBeginTurn(startIdx, now) {
+  const t = S.turn; if (!t || !t.order || !t.order.length) return;
+  const N = t.order.length;
+  let idx = ((startIdx % N) + N) % N, pid = null, pl = null;
+  for (let k = 0; k < N; k++) {
+    const cand = t.order[(idx + k) % N];
+    if (playerHasMoves(cand)) { pid = cand; pl = findP(cand); idx = (idx + k) % N; break; }
+  }
+  if (!pid || !pl) return; // 발사할 말이 아무도 없음 (승부는 checkVictory가 처리)
+  t.i = idx; t.n = (t.n || 0) + 1;
+  t.pid = pid; t.team = pl.team;
+  t.fired = false; t.settleAt = 0; t.firedAt = 0;
+  t.endsAt = now + TURN_MS;
+  t.botAt = pl.bot ? (HOST.botAt > 9e14 ? now + 999999 : now + BOT_TURN_MIN + Math.random() * (BOT_TURN_MAX - BOT_TURN_MIN)) : 0;
+  fxBroadcast({ k: 'turn', pid, team: pl.team, name: pl.name, n: t.n, bot: !!pl.bot }, false);
+  bcastState();
+  if (NET.room) sendSnap(now);
+}
+function hostNextTurn(now) {
+  if (!S.turn) return;
+  hostBeginTurn((S.turn.i || 0) + 1, now);
+}
+/* 턴 타이머 초과 → 자동 패스 / 봇 턴 → 0.9~1.3초 뒤 자동 발사 */
+function hostTurnTick(now) {
+  const t = S.turn; if (!t || !t.pid || t.fired) return;
+  const pl = findP(t.pid);
+  if (!pl || pl.left || pl.inM === false || !playerHasMoves(t.pid)) {
+    fxBroadcast({ k: 'pass', pid: t.pid, team: t.team, name: pl ? pl.name : '?', auto: 1 }, false);
+    hostNextTurn(now); return;
+  }
+  if (pl.bot) {
+    if (HOST.botAt > 9e14) return; // 봇 일시정지 테스트 훅
+    if (!t.botAt) t.botAt = now + BOT_TURN_MIN + Math.random() * (BOT_TURN_MAX - BOT_TURN_MIN);
+    if (now >= t.botAt) {
+      const ok = hostBotFire(pl, now);
+      if (!ok) { fxBroadcast({ k: 'pass', pid: t.pid, team: t.team, name: pl.name, bot: 1 }, false); hostNextTurn(now); }
+    }
+    return;
+  }
+  if (now >= t.endsAt) {
+    fxBroadcast({ k: 'pass', pid: t.pid, team: t.team, name: pl.name, timeout: 1 }, false);
+    hostNextTurn(now);
+  }
+}
+/* 발사 후 모든 말이 완전히 멈추면(settle) 승패 체크 후 다음 차례로 전환 */
+function hostTurnAfterPhysics(now) {
+  if (S.phase !== 'playing') return;
+  const t = S.turn; if (!t || !t.fired) return;
+  /* 안전장치: 발사 후 9초가 지나도 안 멈추면 강제 정지·전환 (게임 멈춤 방지) */
+  const moving = S.pieces.some(pc => pc.alive && (pc.vx || pc.vy));
+  if (!moving) {
+    if (!t.settleAt) t.settleAt = now + SETTLE_MS;
+    if (now >= t.settleAt) { t.settleAt = 0; hostNextTurn(now); }
+  } else if (t.firedAt && now - t.firedAt > 9000) {
+    for (const pc of S.pieces) { pc.vx = 0; pc.vy = 0; }
+    t.settleAt = 0; hostNextTurn(now);
+  } else {
+    t.settleAt = 0;
+  }
+}
+/* 지금이 내 차례인지 (내 말을 잡아 발사할 수 있는 상태) */
+function isMyTurn(now) {
+  return S.phase === 'playing' && S.joined && !!S.turn && !S.turn.fired && S.turn.pid === S.myId;
+}
+
+/* ============================================================
+   HOST PHYSICS — 턴제 알까기 (authoritative)
    ============================================================ */
 function hostApplyFlick(pid, pieceId, vx, vy) {
   if (!S.isHost || S.phase !== 'playing') return false;
@@ -510,14 +680,19 @@ function hostApplyFlick(pid, pieceId, vx, vy) {
   if (!pc || !pc.alive) return false;
   if (pc.owner !== pid) return false;
   const now = performance.now();
+  /* v1.2.0: 지금 이 사람의 차례일 때만 · 한 턴에 한 번만 발사 */
+  if (!S.turn || S.turn.fired || S.turn.pid !== pid) return false;
+  if (S.turn.endsAt && now > S.turn.endsAt + TURN_FIRE_GRACE) return false;
   if (now < (pc.coolUntil || 0)) return false;
   let sp = Math.hypot(vx, vy);
   if (!(sp > 8)) return false;
   if (sp > MAX_V) { vx *= MAX_V / sp; vy *= MAX_V / sp; sp = MAX_V; }
-  pc.vx = vx; pc.vy = vy; pc.coolUntil = now + COOL_MS; pc.lastHitBy = null;
+  pc.vx = vx; pc.vy = vy; pc.coolUntil = now + COOL_MS; pc.lastHitBy = null; pc.obsHits = 0;
+  S.turn.fired = true; S.turn.firedAt = now; S.turn.endsAt = 0; S.turn.settleAt = 0;
   const p = clamp((sp - MIN_V) / (MAX_V - MIN_V), 0, 1);
-  S.lastFlick = { pid, id: pieceId, vx: r1(vx), vy: r1(vy), p: r2(p), t: now };
+  S.lastFlick = { pid, id: pieceId, vx: r1(vx), vy: r1(vy), p: r2(p), t: now, n: S.turn.n };
   fxBroadcast({ k: 'flick', id: pieceId, pid, x: r1(pc.x), y: r1(pc.y), p: r2(p) }, false);
+  bcastState();
   return true;
 }
 function hostOnFlick(msg) {
@@ -551,8 +726,62 @@ function fallPiece(pc, now) {
   fxBroadcast({ k: 'fall', id: pc.id, x: r1(rawX), y: r1(rawY), team: pc.team, ch: pc.ch, kd: pc.kind, by: captor ? captor.id : '' }, false);
 }
 
+/* ---------- v1.2.0: 장애물 접촉 기하 (원형 돌기둥·범퍼 / 회전 사각 벽·블록) ---------- */
+function obsContact(x, y, r, o) {
+  if (o.t === 'pillar' || o.t === 'bumper') {
+    const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy), min = r + o.r;
+    if (d >= min) return null;
+    if (d < 1e-6) return { nx: 0, ny: -1, pen: min };
+    return { nx: dx / d, ny: dy / d, pen: min - d };
+  }
+  const th = o.angle || 0, c = Math.cos(th), s = Math.sin(th);
+  const dx = x - o.x, dy = y - o.y;
+  const rx = dx * c + dy * s, ry = -dx * s + dy * c;
+  const hw = o.w / 2, hh = o.h / 2;
+  const cx = clamp(rx, -hw, hw), cy = clamp(ry, -hh, hh);
+  const lx = rx - cx, ly = ry - cy, dl = Math.hypot(lx, ly);
+  if (dl >= r) return null;
+  let lnx, lny, lpen;
+  if (dl > 1e-6) { lnx = lx / dl; lny = ly / dl; lpen = r - dl; }
+  else {
+    /* 중심이 사각형 안에 들어간 경우: 가장 가까운 면으로 최소 밀어내기 */
+    const px = hw - Math.abs(rx), py = hh - Math.abs(ry);
+    if (px < py) { lnx = rx >= 0 ? 1 : -1; lny = 0; lpen = r + px; }
+    else { lnx = 0; lny = ry >= 0 ? 1 : -1; lpen = r + py; }
+  }
+  return { nx: lnx * c - lny * s, ny: lnx * s + lny * c, pen: lpen };
+}
+/* 장애물 표면까지의 거리 (음수 = 관통 깊이) — 검증·디버그용 */
+function distToObs(x, y, o) {
+  if (o.t === 'pillar' || o.t === 'bumper') return Math.hypot(x - o.x, y - o.y) - o.r;
+  const th = o.angle || 0, c = Math.cos(th), s = Math.sin(th);
+  const dx = x - o.x, dy = y - o.y;
+  const rx = dx * c + dy * s, ry = -dx * s + dy * c;
+  const qx = Math.abs(rx) - o.w / 2, qy = Math.abs(ry) - o.h / 2;
+  if (qx > 0 || qy > 0) return Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
+  return Math.max(qx, qy);
+}
+/* 말과 장애물 탄성 충돌: 최소 밀어내기 + 법선 반사. 충돌 충격 속도(imp) 반환 */
+function hitObstacle(pc, o) {
+  const ct = obsContact(pc.x, pc.y, pc.r, o);
+  if (!ct) return 0;
+  pc.x += ct.nx * ct.pen; pc.y += ct.ny * ct.pen;
+  const vn = pc.vx * ct.nx + pc.vy * ct.ny;
+  if (vn < 0) {
+    let e = obsRest(o);
+    if ((pc.obsHits || 0) >= OBS_MAX_HITS) e = Math.min(e, 0.86); /* 반복 반사 시 에너지 가둠 방지 */
+    pc.obsHits = (pc.obsHits || 0) + 1;
+    pc.vx -= (1 + e) * vn * ct.nx; pc.vy -= (1 + e) * vn * ct.ny;
+    const sp = Math.hypot(pc.vx, pc.vy), cap = MAX_V * 1.1;
+    if (sp > cap) { pc.vx *= cap / sp; pc.vy *= cap / sp; }
+    return -vn;
+  }
+  return 0;
+}
+
 function stepPhysics(dt, now) {
   const arr = S.pieces;
+  const obs = curObstacles();
   const sub = Math.max(1, Math.ceil(dt / 0.008)); const h = dt / sub;
   for (let s = 0; s < sub; s++) {
     for (const pc of arr) {
@@ -594,6 +823,23 @@ function stepPhysics(dt, now) {
         }
       }
     }
+    /* v1.2.0: 장애물 충돌 — 최소 밀어내기(끼임 방지) + 탄성 반사 + "깡!" */
+    if (obs.length) {
+      for (const pc of arr) {
+        if (!pc.alive) continue;
+        for (let oi = 0; oi < obs.length; oi++) {
+          const imp = hitObstacle(pc, obs[oi]);
+          if (imp > 7) {
+            const key = 'ob|' + pc.id + '|' + oi;
+            if (now - (S.hitCd.get(key) || 0) > 150) {
+              S.hitCd.set(key, now);
+              const p = clamp(imp / 135, 0.18, 1);
+              fxBroadcast({ k: 'bump', x: r1(pc.x), y: r1(pc.y), t: obs[oi].t, o: oi, p: r2(p) }, false);
+            }
+          }
+        }
+      }
+    }
   }
 }
 
@@ -608,6 +854,7 @@ function checkVictory(now) {
 function endMatch(winner, now) {
   if (S.phase === 'over') return;
   S.phase = 'over'; S.winner = winner;
+  S.turn = null;
   for (const pc of S.pieces) { pc.vx = 0; pc.vy = 0; }
   HOST.botAt = 0;
   for (const p of S.players) if (p.bot) p.botAt = 0;
@@ -636,59 +883,121 @@ function simTick(now) {
     return;
   }
   if (S.phase !== 'playing') return;
-  hostBotsTick(now);
+  hostTurnTick(now);
   let dt = HOST.lastTick ? (now - HOST.lastTick) / 1000 : 0;
   HOST.lastTick = now;
   if (!(dt > 0)) return;
   dt = Math.min(0.05, dt);
   stepPhysics(dt, now);
-  checkVictory(now);
+  if (checkVictory(now)) return;
+  hostTurnAfterPhysics(now);
 }
 
-/* ---------- AI 봇 (혼자 테스트 AI 봇 + 로비에서 추가한 봇 — 방장이 시뮬레이션) ---------- */
+/* ---------- AI 봇 (혼자 테스트 AI 봇 + 로비에서 추가한 봇 — 자기 턴에 장애물을 피해/튕겨 조준) ---------- */
 function rayToEdge(x, y, ux, uy) {
   let t = 1e9;
   if (ux > 1e-6) t = Math.min(t, (W - x) / ux); else if (ux < -1e-6) t = Math.min(t, (0 - x) / ux);
   if (uy > 1e-6) t = Math.min(t, (H - y) / uy); else if (uy < -1e-6) t = Math.min(t, (0 - y) / uy);
   return Math.max(0, t);
 }
-/* 봇 하나가 자기 말만 골라 상대 말을 절벽 밖으로 보내는 방향·세기로 한 번 발사 */
-function hostBotFire(bot, now) {
-  const mine = S.pieces.filter(pc => pc.alive && pc.owner === bot.id && now >= (pc.coolUntil || 0));
-  const foes = S.pieces.filter(pc => pc.alive && pc.team !== bot.team);
-  if (!mine.length || !foes.length) return false;
-  let pick = null, pickTx = 0, pickTy = 0, pickV = 0;
-  for (const pc of mine) {
-    for (const f of foes) {
-      const dx = f.x - pc.x, dy = f.y - pc.y, L = Math.hypot(dx, dy);
-      if (L < 0.5) continue;
-      const ux = dx / L, uy = dy / L;
-      const esc = rayToEdge(f.x, f.y, ux, uy) + 2.5;
-      const vImp = Math.sqrt(2 * DECEL * esc) * (pc.mass + f.mass) / ((1 + REST) * pc.mass);
-      const v0 = Math.sqrt(vImp * vImp + 2 * DECEL * L);
-      const score = v0 + Math.random() * 30;
-      if (!pick || score < pickV) { pick = pc; pickTx = f.x; pickTy = f.y; pickV = score; }
+/* 장애물 반사 포함 단일 말 비행 시뮬 (봇 판단용) */
+function simFly(x, y, r, vx, vy, obs) {
+  const h = 0.016;
+  for (let i = 0; i < 240; i++) {
+    const sp = Math.hypot(vx, vy);
+    if (sp <= STOP_V) break;
+    const ns = sp - DECEL * h; if (ns <= STOP_V) break;
+    const k = ns / sp; vx *= k; vy *= k;
+    x += vx * h; y += vy * h;
+    if (x < 0 || x > W || y < 0 || y > H) return { out: true };
+    for (const o of obs) {
+      const ct = obsContact(x, y, r, o);
+      if (ct) {
+        x += ct.nx * ct.pen; y += ct.ny * ct.pen;
+        const vn = vx * ct.nx + vy * ct.ny;
+        if (vn < 0) { const e = obsRest(o); vx -= (1 + e) * vn * ct.nx; vy -= (1 + e) * vn * ct.ny; }
+      }
     }
   }
-  if (!pick) return false;
-  const dx = pickTx - pick.x, dy = pickTy - pick.y, L = Math.hypot(dx, dy) || 1;
-  const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.17; /* 조준 오차 ±0.085rad */
-  let v = Math.min(MAX_V, pickV <= MAX_V ? pickV * (0.72 + Math.random() * 0.28) : MAX_V * (0.82 + Math.random() * 0.14));
-  v = Math.max(42, v);
-  return hostApplyFlick(bot.id, pick.id, Math.cos(ang) * v, Math.sin(ang) * v);
+  return { out: false };
 }
-/* 모든 봇이 각자 0.6~1.1초 간격으로 발사 (개별 말 쿨타임 0.7초는 hostApplyFlick이 검증) */
-function hostBotsTick(now) {
-  if (!S.isHost || S.phase !== 'playing') return;
-  if (HOST.botAt > 9e14) return; // 테스트용 봇 일시정지 훅 (구 solo_flow 호환)
-  for (const bot of S.players) {
-    if (!bot.bot || bot.left || bot.inM === false) continue;
-    if (!bot.botAt) bot.botAt = now + BOT_GAP_MIN + Math.random() * (BOT_GAP_MAX - BOT_GAP_MIN);
-    if (now < bot.botAt) continue;
-    bot.botAt = now + BOT_GAP_MIN + Math.random() * (BOT_GAP_MAX - BOT_GAP_MIN);
-    hostBotFire(bot, now);
+/* 봇 후보 발사 평가: 슈터를 날려 상대 말을 맞추고 그 말이 판 밖으로 나가면 최고점 */
+function evalBotShot(pc, ang, v, foes, obs) {
+  let x = pc.x, y = pc.y, vx = Math.cos(ang) * v, vy = Math.sin(ang) * v;
+  const r = pc.r, h = 0.016;
+  const hit = new Set();
+  let score = 0;
+  for (let i = 0; i < 240; i++) {
+    const sp = Math.hypot(vx, vy);
+    if (sp <= STOP_V) break;
+    const ns = sp - DECEL * h; if (ns <= STOP_V) break;
+    const k = ns / sp; vx *= k; vy *= k;
+    x += vx * h; y += vy * h;
+    if (x < 0 || x > W || y < 0 || y > H) { score -= 14; break; }
+    let bounced = false;
+    for (const o of obs) {
+      const ct = obsContact(x, y, r, o);
+      if (ct) {
+        x += ct.nx * ct.pen; y += ct.ny * ct.pen;
+        const vn = vx * ct.nx + vy * ct.ny;
+        if (vn < 0) { const e = obsRest(o); vx -= (1 + e) * vn * ct.nx; vy -= (1 + e) * vn * ct.ny; bounced = true; }
+      }
+    }
+    if (bounced) score -= 0.4;
+    for (const f of foes) {
+      if (hit.has(f.id)) continue;
+      const dx = f.x - x, dy = f.y - y, d = Math.hypot(dx, dy), min = r + f.r;
+      if (d < min && d > 1e-6) {
+        hit.add(f.id);
+        const nx = dx / d, ny = dy / d;
+        const rv = vx * nx + vy * ny;
+        if (rv > 0) {
+          const jm = (1 + REST) * rv / (1 / pc.mass + 1 / f.mass);
+          const fvx = jm * nx / f.mass, fvy = jm * ny / f.mass;
+          const res = simFly(f.x, f.y, f.r, fvx, fvy, obs);
+          if (res.out) return score + 110 + f.mass * 8;
+          return score + 30;
+        }
+      }
+    }
   }
+  return score;
 }
+/* 봇 하나가 자기 차례에 자기 말 하나를 골라 장애물을 살짝 피하거나 튕겨서 한 번 발사 */
+function hostBotFire(bot, now) {
+  const mine = S.pieces.filter(pc => pc.alive && pc.owner === bot.id);
+  const foes = S.pieces.filter(pc => pc.alive && pc.team !== bot.team);
+  if (!mine.length || !foes.length) return false;
+  const obs = curObstacles();
+  let best = null, bestScore = -1e9;
+  const OFFS = [0, 0.08, -0.08, 0.2, -0.2, 0.36, -0.36];
+  for (const pc of mine) {
+    for (const f of foes) {
+      const dx = f.x - pc.x, dy = f.y - pc.y, L = Math.hypot(dx, dy) || 1;
+      const baseAng = Math.atan2(dy, dx);
+      const esc = rayToEdge(f.x, f.y, dx / L, dy / L) + 2.5;
+      const vImp = Math.sqrt(2 * DECEL * esc) * (pc.mass + f.mass) / ((1 + REST) * pc.mass);
+      const vDirect = Math.sqrt(vImp * vImp + 2 * DECEL * L);
+      const vTry = clamp(vDirect, 42, MAX_V);
+      const speeds = (vTry < MAX_V * 0.75) ? [vTry, MAX_V] : [vTry];
+      for (const da of OFFS) {
+        for (const v of speeds) {
+          const ang = baseAng + da;
+          const score = evalBotShot(pc, ang, v, foes, obs) - Math.abs(da) * 5 + Math.random() * 3;
+          if (score > bestScore) { bestScore = score; best = { pc, ang, v, direct: da === 0 }; }
+        }
+      }
+    }
+  }
+  if (!best) return false;
+  /* 사람 같은 실수: 조준 오차 ±0.03rad + 세기 0.92~1.02배 */
+  const ang = best.ang + (Math.random() - 0.5) * 0.06;
+  let v = best.v * (0.92 + Math.random() * 0.1);
+  v = clamp(v, 42, MAX_V);
+  return hostApplyFlick(bot.id, best.pc.id, Math.cos(ang) * v, Math.sin(ang) * v);
+}
+/* (하위 호환) 턴제에서는 hostTurnTick이 봇 턴마다 hostBotFire를 호출한다 */
+function hostBotsTick(now) { if (S.isHost && S.phase === 'playing') hostTurnTick(now); }
 
 /* ============================================================
    JOIN
@@ -1073,9 +1382,14 @@ function bcastState() {
 }
 function buildState() {
   const now = performance.now();
+  const tm = (S.phase === 'playing' && S.turn) ? {
+    n: S.turn.n, i: S.turn.i, pid: S.turn.pid, team: S.turn.team,
+    fired: (S.turn.fired ? 1 : 0), left: S.turn.fired ? 0 : Math.max(0, Math.round((S.turn.endsAt || 0) - now)), order: S.turn.order
+  } : null;
   return {
     t: 'state', id: S.myId, host: S.hostId, term: S.term, phase: S.phase,
     win: S.winner || null, mvp: S.mvp || null,
+    ms: S.mapSeed || 0, turn: tm,
     players: S.players.map(p => ({ id: p.id, n: p.name, tm: p.team, r: p.ready ? 1 : 0, st: p.seat, l: p.left ? 1 : 0, b: p.bot ? 1 : 0, m: p.inM === false ? 0 : 1, cap: p.captures || 0 })),
     pcs: S.pieces.map(pc => ({
       id: pc.id, k: pc.kind, t: pc.team, o: pc.owner, ch: pc.ch,
@@ -1137,6 +1451,19 @@ function onBye(id) {
 function onSnapMessage(msg) {
   if (S.isHost || S.phase !== 'playing') return;
   const now = performance.now();
+  /* v1.2.0: 스냅샷에 실린 턴 정보(번호·차례·발사여부·남은 ms)로 빠르게 동기화 */
+  if (msg.tn != null) {
+    if (!S.turn) S.turn = { order: [], i: 0, n: 0, pid: null, team: null, fired: false, endsAt: 0, botAt: 0, settleAt: 0, firedAt: 0 };
+    if (msg.tn < S.turn.n) { /* 뒤늦은 스냅샷 — 턴 정보 무시 */ }
+    else if (msg.tn !== S.turn.n) {
+      S.turn.n = msg.tn; S.turn.pid = msg.tp || null; S.turn.team = msg.tt || null;
+      S.turn.fired = !!msg.tf; S.turn.endsAt = msg.tf ? 0 : now + (msg.tl || 0);
+    } else if (msg.tf) {
+      if (!S.turn.fired) { S.turn.fired = true; S.turn.endsAt = 0; }
+    } else if (!S.turn.fired) {
+      S.turn.endsAt = now + (msg.tl || 0);
+    }
+  }
   const arr = Array.isArray(msg.p) ? msg.p : [];
   S.snaps.push({ at: now, p: arr });
   if (S.snaps.length > 16) S.snaps.shift();
@@ -1167,6 +1494,22 @@ function onStateMessage(msg) {
   S.hostId = msg.host; S.term = msg.term;
   S.phase = msg.phase || 'lobby';
   S.winner = msg.win || null; S.mvp = msg.mvp || null;
+  if (typeof msg.ms === 'number') S.mapSeed = msg.ms;
+  /* v1.2.0: 턴 미러 (손님 표시용) */
+  if (S.phase === 'playing' && msg.turn) {
+    const tm = msg.turn, prevT = S.turn;
+    if (prevT && tm.n < prevT.n) { /* 뒤늦게 도착한 예전 상태 — 무시 */ }
+    else if (!prevT || tm.n !== prevT.n) {
+      S.turn = { order: tm.order || [], i: tm.i || 0, n: tm.n || 0, pid: tm.pid || null, team: tm.team || null,
+        fired: !!tm.fired, endsAt: now + (tm.left || 0), botAt: 0, settleAt: 0, firedAt: 0 };
+    } else {
+      S.turn.fired = !!tm.fired;
+      if (S.turn.fired) S.turn.endsAt = 0; else S.turn.endsAt = now + (tm.left || 0);
+      if (tm.order && tm.order.length) S.turn.order = tm.order;
+    }
+  } else if (S.phase !== 'playing') {
+    S.turn = null;
+  }
   const oldPlayers = new Map(S.players.map(p => [p.id, p]));
   S.players = (msg.players || []).map(q => ({
     id: q.id, name: q.n, team: normTeam(q.tm), ready: !!q.r, seat: q.st, left: !!q.l, bot: !!q.b,
@@ -1247,7 +1590,21 @@ function becomeHost() {
     HOST.fallN = S.pieces.reduce((m, p) => Math.max(m, p.deadSeq || 0), 0);
     HOST.botAt = 0;
     const nowT = performance.now();
-    for (const p of S.players) if (p.bot && !p.left && p.inM !== false) p.botAt = nowT + BOT_GAP_MIN + Math.random() * (BOT_GAP_MAX - BOT_GAP_MIN);
+    /* v1.2.0: 턴 미러를 방장 권한으로 이어받는다 */
+    if (!S.turn || !S.turn.order || !S.turn.order.length) {
+      S.turn = { order: buildTurnOrder(), i: 0, n: 0, pid: null, team: null, fired: false, endsAt: 0, botAt: 0, settleAt: 0, firedAt: 0 };
+      hostBeginTurn(0, nowT);
+    } else {
+      S.turn.settleAt = 0; S.turn.firedAt = S.turn.fired ? nowT : 0;
+      const tp = S.turn.pid ? findP(S.turn.pid) : null;
+      if (!tp || !playerHasMoves(S.turn.pid)) hostNextTurn(nowT);
+      else {
+        S.turn.endsAt = nowT + TURN_MS;
+        S.turn.botAt = tp.bot ? nowT + BOT_TURN_MIN + Math.random() * (BOT_TURN_MAX - BOT_TURN_MIN) : 0;
+        bcastState();
+        if (NET.room) sendSnap(nowT);
+      }
+    }
   }
   HOST.lastStateBeat = 0;
   toast('방장이 나가서 내가 방장이 됐어요! 👑');
@@ -1283,6 +1640,13 @@ function updateCountdownUI(now) {
   else if (el < 3000) txt = '1';
   else { txt = '출발!'; isGo = true; }
   countdown.hidden = false;
+  /* 맵 이름/시작 팀 안내는 맵 변경·출발 즉시 반영되도록 매 프레임 비교 */
+  {
+    const m = curMap();
+    let sub = `🗺 ${m.name} 맵 · 턴제 15초 · 한 명씩!`;
+    if (isGo && S.turn && S.turn.team) sub = `🗺 ${m.name} 맵 · ${S.turn.team === 'blue' ? '청팀(楚)' : '적팀(漢)'}부터!`;
+    if (cdSub.textContent !== sub) cdSub.textContent = sub;
+  }
   if (S.cdShown !== txt) {
     S.cdShown = txt;
     cdNum.textContent = txt;
@@ -1303,8 +1667,33 @@ function renderGameHud() {
   cntRed.textContent = started ? rAlive : 7;
   hudBlue.classList.toggle('dim', started && bAlive === 0);
   hudRed.classList.toggle('dim', started && rAlive === 0);
-  const phTxt = S.phase === 'count' ? '3·2·1 준비!' : S.phase === 'playing' ? '⚡ 턴 없음 · 실시간' : S.phase === 'over' ? '🏁 경기 종료' : '';
+  /* v1.2.0: 상단 중앙 턴 표시 — 🎯 청팀 OO 차례! (15s) / ⏳ 적팀 OO 생각 중… */
+  const now = performance.now();
+  let phTxt = '', phCls = 'hud-pill vs';
+  if (S.phase === 'count') phTxt = '3·2·1 준비!';
+  else if (S.phase === 'over') phTxt = '🏁 경기 종료';
+  else if (S.phase === 'playing') {
+    const t = S.turn;
+    if (!t || !t.pid) phTxt = '⚔ 팀 알까기';
+    else if (t.fired) phTxt = '💨 이동 중…';
+    else {
+      const pl = findP(t.pid);
+      const nm = pl ? pl.name : '?';
+      const teamTxt = t.team === 'blue' ? '청팀' : '적팀';
+      const sec = Math.max(0, Math.ceil(((t.endsAt || 0) - now) / 1000));
+      if (t.pid === S.myId) { phTxt = `🎯 ${teamTxt} ${nm} 차례! (${sec}s)`; phCls = 'hud-pill vs my-turn ' + t.team; }
+      else { phTxt = `⏳ ${teamTxt} ${nm} 생각 중… (${sec}s)`; phCls = 'hud-pill vs turn-' + t.team; }
+    }
+  }
   if (hudPhase.textContent !== phTxt) hudPhase.textContent = phTxt;
+  if (hudPhase.className !== phCls) hudPhase.className = phCls;
+  /* 맵 배지 (예: 🗺 성문) */
+  if (mapBadge) {
+    const showMap = S.phase === 'count' || S.phase === 'playing';
+    if (mapBadge.hidden !== !showMap) mapBadge.hidden = !showMap;
+    const bt = curMap().badge;
+    if (mapBadge.dataset.k !== bt) { mapBadge.dataset.k = bt; mapBadge.textContent = bt; }
+  }
 
   const capSig = S.players.map(p => p.id + ':' + (p.captures || 0) + ':' + p.team).join(',');
   if (capSig !== S.lastCapSig) {
@@ -1321,9 +1710,13 @@ function renderGameHud() {
   spectateTag.hidden = !((S.phase === 'count' || S.phase === 'playing') && me && me.inM === false);
 
   let hint = '';
-  if (S.phase === 'count') hint = '곧 시작! 상대 진영을 노려서 준비하세요 ⚡';
-  else if (S.phase === 'playing') hint = '⚡ 턴 없음 · 내 말(금색 링)을 계속 쳐내세요!';
-  else if (S.phase === 'over') hint = '';
+  if (S.phase === 'count') hint = `🗺 ${curMap().name} 맵 — 곧 시작! 상대 진영을 노려서 준비하세요 ⚡`;
+  else if (S.phase === 'playing') {
+    const t = S.turn;
+    if (t && !t.fired && t.pid === S.myId) hint = '🎯 내 차례! 내 말(금색 링)을 쓸어서 놓으면 발사! (15초 안에)';
+    else if (t && t.fired) hint = '💨 모든 말이 멈추면 다음 차례!';
+    else hint = '⏳ 상대 차례를 기다리는 중… 내 차례가 되면 금색 링이 빛나요!';
+  } else if (S.phase === 'over') hint = '';
   hintBar.hidden = !hint;
   if (hint && hint !== S.lastHint) { S.lastHint = hint; hintBar.textContent = hint; }
 }
@@ -1433,6 +1826,11 @@ function pushBanner(t1, t2, self, col) {
   S.fx = S.fx.filter(f => f.k !== 'banner');
   S.fx.push({ k: 'banner', t1, t2: t2 || '', t0: performance.now(), dur: 1400, self: !!self, col: col || '' });
 }
+/* 턴 관련 알림은 조금 더 오래 보이도록 (2400ms) */
+function foldBanner(t1, t2, self, col) {
+  S.fx = S.fx.filter(f => f.k !== 'banner');
+  S.fx.push({ k: 'banner', t1, t2: t2 || '', t0: performance.now(), dur: 2200, self: !!self, col: col || '' });
+}
 function distinctVib(p) { return p > 0.75 ? [20, 22, 38] : p > 0.45 ? [14, 16, 22] : 11; }
 function playFlickFx(fx) {
   const now = performance.now();
@@ -1445,7 +1843,7 @@ function playFlickFx(fx) {
 function applyFx(fx, skipVisual) {
   const now = performance.now();
   if (!fx || !fx.k) return;
-  try { S.fxLog.push({ k: fx.k, pid: fx.pid || fx.a || null, id: fx.id || null, by: fx.by || null, t: Math.round(now) }); if (S.fxLog.length > 120) S.fxLog.shift(); } catch (e) {}
+  try { S.fxLog.push({ k: fx.k, pid: fx.pid || fx.a || null, id: fx.id || null, by: fx.by || null, ob: fx.t || null, t: Math.round(now) }); if (S.fxLog.length > 120) S.fxLog.shift(); } catch (e) {}
   if (fx.k === 'flick') {
     if (!S.isHost && fx.pid === S.myId) return; // 내 발사는 로컬에서 이미 연출
     if (!skipVisual) playFlickFx(fx);
@@ -1478,7 +1876,40 @@ function applyFx(fx, skipVisual) {
     const myP = meP();
     if (myP && fx.team === myP.team) vibrate([55, 35, 90]); else vibrate(20);
   } else if (fx.k === 'go') {
-    if (!skipVisual) { pushBanner('출발!', '턴 없음 — 지금 바로 쳐내세요!', false, '#FFD24C'); }
+    if (!skipVisual) { pushBanner('출발!', '턴제 시작 — 차례대로 한 명씩!', false, '#FFD24C'); }
+  } else if (fx.k === 'turn') {
+    /* v1.2.0: 차례 알림 — 내 차례면 크게, 남의 차례면 은은하게 */
+    const isMine = fx.pid === S.myId;
+    const teamTxt = fx.team === 'blue' ? '청팀' : '적팀';
+    const nm = fx.name || (findP(fx.pid) ? findP(fx.pid).name : '?');
+    if (!skipVisual) {
+      if (isMine) {
+        pushBanner('🎯 내 차례! (' + Math.round(TURN_MS / 1000) + '초)', '내 말(금색 링)을 쓸어서 놓으면 발사!', true, '#FFD24C');
+        Sound.myturn(); vibrate([18, 30, 24]);
+      } else {
+        pushBanner((fx.bot ? '🤖 ' : '⏳ ') + teamTxt + ' ' + nm + ' 차례', '잠시 기다려 주세요…', false, fx.team === 'blue' ? '#4CC9FF' : '#FF5E6C');
+        Sound.tick(); vibrate(6);
+      }
+    }
+  } else if (fx.k === 'pass') {
+    const nm = fx.name || '?';
+    if (!skipVisual) {
+      foldBanner('⏰ 시간 초과!', nm + ' 자동 패스', false, '#A78BFA');
+      Sound.pop();
+    }
+  } else if (fx.k === 'bump') {
+    /* v1.2.0: 장애물 충돌 — "깡!" + 스파크 + 미세 진동 (반사 범퍼는 "통!" 통통) */
+    const p = fx.p == null ? 0.5 : fx.p;
+    if (!skipVisual) {
+      const isB = fx.t === 'bumper';
+      const col = isB ? '#7DF3D0' : (fx.t === 'pillar' ? '#FFD24C' : '#FFB86B');
+      S.fx.push({ k: 'ring', x: fx.x, y: fx.y, t0: now, dur: 280, col, r0: 1.8, exp: 4.6 });
+      S.fx.push({ k: 'text', text: isB ? '통!' : '깡!', x: fx.x, y: fx.y - 4, t0: now, dur: 440, size: 3.8 + 1.9 * p, col, rise: 3.4 });
+      spawnParts(fx.x, fx.y, col, Math.round(4 + 7 * p), p, now);
+      Sound.knock(p, fx.t);
+      shakeScreen(now, 0.18 + 0.5 * p, 70 + 40 * p);
+      vibrate(isB ? 12 : 9);
+    }
   } else if (fx.k === 'left') {
     const pl = findP(fx.pid);
     if (!skipVisual) { pushBanner((pl ? pl.name : '?') + ' 나감', '', false, '#A78BFA'); Sound.pop(); }
@@ -1533,6 +1964,7 @@ function findGrabbable(p, now) {
 }
 function fireFlick(pieceId, vx, vy, power) {
   const pc = pieceById(pieceId); if (!pc || !pc.alive) return;
+  if (!isMyTurn(performance.now())) return; /* v1.2.0: 내 차례에만 발사 */
   if (S.isHost) {
     hostApplyFlick(S.myId, pieceId, vx, vy);
   } else {
@@ -1551,14 +1983,24 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (gest) return;
   if (!S.joined || S.phase !== 'playing') return;
+  const nowT = performance.now();
+  /* v1.2.0: 내 차례일 때만 내 말 드래그 가능 */
+  if (!isMyTurn(nowT)) {
+    const me = meP();
+    if (me && me.inM === false) miniToast('관전 중이에요 👀', 1200);
+    else if (S.turn && S.turn.fired) miniToast('💨 모든 말이 멈추면 다음 차례!', 1000);
+    else {
+      const tp = S.turn && S.turn.pid ? findP(S.turn.pid) : null;
+      miniToast(`⏳ ${tp ? tp.name : '상대'} 차례! 잠시만 기다려 주세요`, 1100);
+    }
+    return;
+  }
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   const p = evBoardPos(e);
   const now = performance.now();
   const pc = findGrabbable(p, now);
   if (!pc) {
-    const me = meP();
-    if (me && me.inM === false) miniToast('관전 중이에요 👀', 1200);
-    else miniToast('내 말(금색 링)을 잡고 쓸어서 발사하세요 👆', 1200);
+    miniToast('내 말(금색 링)을 잡고 쓸어서 발사하세요 👆', 1200);
     return;
   }
   if (coolRemaining(pc, now) > 40) { miniToast('쿨타임 중… 잠깐! ⏳', 900); return; }
@@ -1575,6 +2017,7 @@ function endGesture(e, cancelled) {
   const g = gest; gest = null;
   if (cancelled) return;
   if (S.phase !== 'playing') return;
+  if (!isMyTurn(performance.now())) { miniToast('⏰ 내 차례가 지났어요! 다음 차례를 기다려 주세요', 1100); return; }
   const pc = pieceById(g.pcId); if (!pc || !pc.alive) return;
   const dx = g.px - g.x0, dy = g.py - g.y0, len = Math.hypot(dx, dy);
   if (len < MIN_DRAG) { miniToast('조금 더 길게 쓸어서 놓아 주세요! 👆', 1100); return; }
@@ -1724,6 +2167,106 @@ function drawGrid(ctx) {
   ctx.restore();
 }
 
+/* v1.2.0: 은은한 하천 + 궁성 네온 라인 */
+function drawBoardDecor(ctx, now) {
+  ctx.save();
+  const x0 = colX(0), x8 = colX(8);
+  /* 궁성 네온 박스 (위=적, 아래=청) */
+  const px0 = colX(3) - 2.4, px1 = colX(5) + 2.4;
+  for (const pair of [{ r: 0, col: '255,94,108' }, { r: 7, col: '76,201,255' }]) {
+    const y0 = rowY(pair.r) - 2.4, y1 = rowY(pair.r + 2) + 2.4;
+    roundRectPath(ctx, px0, y0, px1 - px0, y1 - y0, 2.6);
+    ctx.strokeStyle = 'rgba(' + pair.col + ',.32)'; ctx.lineWidth = 0.55;
+    ctx.shadowColor = 'rgba(' + pair.col + ',.55)'; ctx.shadowBlur = 6; ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  /* 중앙 하천 — 잔잔한 물결 네온 라인 두 줄 */
+  const yc = (rowY(4) + rowY(5)) / 2;
+  for (let k = 0; k < 2; k++) {
+    const yy = yc + (k ? 2.0 : -2.0);
+    ctx.beginPath();
+    for (let x = x0; x <= x8; x += 1.5) {
+      const y = yy + Math.sin(x * 0.26 + now / 1400 + k * 1.7) * 0.85;
+      if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = k ? 'rgba(120,190,255,.24)' : 'rgba(160,220,255,.20)';
+    ctx.lineWidth = 0.5; ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(90,170,255,.5)'; ctx.shadowBlur = 5;
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  for (let i = 0; i < 4; i++) {
+    const x = x0 + ((now / 30 + i * 26) % (x8 - x0));
+    const y = yc + Math.sin(i * 2.1) * 2.4;
+    ctx.beginPath(); ctx.arc(x, y, 0.5, 0, 6.2832);
+    ctx.fillStyle = 'rgba(160,220,255,.42)'; ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* v1.2.0: 장애물 렌더 (돌기둥 · 반사 범퍼 · 바리케이드 · 석재 블록) */
+function drawObstacles(ctx, now) {
+  const obs = curObstacles(); if (!obs.length) return;
+  for (const o of obs) {
+    ctx.save();
+    if (o.t === 'pillar' || o.t === 'bumper') {
+      const r = o.r, x = o.x, y = o.y;
+      if (o.t === 'bumper') {
+        const puls = 0.55 + 0.25 * Math.sin(now / 260 + x);
+        ctx.fillStyle = 'rgba(0,0,0,.45)';
+        ctx.beginPath(); ctx.ellipse(x + 0.4, y + r * 0.45, r * 1.02, r * 0.44, 0, 0, 6.2832); ctx.fill();
+        const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.12, x, y, r);
+        g.addColorStop(0, '#5FF7D8'); g.addColorStop(0.45, '#1E9E8E'); g.addColorStop(1, '#0C3A46');
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fillStyle = g; ctx.fill();
+        ctx.lineWidth = 0.85; ctx.strokeStyle = 'rgba(125,243,208,.95)';
+        ctx.shadowColor = 'rgba(125,243,208,.95)'; ctx.shadowBlur = 8 + 6 * puls;
+        ctx.beginPath(); ctx.arc(x, y, r - 0.45, 0, 6.2832); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = 0.5; ctx.strokeStyle = 'rgba(255,255,255,.75)';
+        ctx.beginPath(); ctx.arc(x, y, r * 0.52, 0, 6.2832); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, r * 0.2, 0, 6.2832); ctx.fillStyle = '#EFFFFA'; ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,.5)';
+        ctx.beginPath(); ctx.ellipse(x + 0.5, y + r * 0.55, r * 1.04, r * 0.46, 0, 0, 6.2832); ctx.fill();
+        octPath(ctx, x, y + r * 0.22, r); ctx.fillStyle = '#0A1022'; ctx.fill();
+        const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+        g.addColorStop(0, '#54627F'); g.addColorStop(0.5, '#2B3550'); g.addColorStop(1, '#131A2C');
+        octPath(ctx, x, y, r * 0.96); ctx.fillStyle = g; ctx.fill();
+        ctx.lineJoin = 'round';
+        octPath(ctx, x, y, r * 0.96 - 0.35); ctx.strokeStyle = '#FFC24A'; ctx.lineWidth = 0.8;
+        ctx.shadowColor = 'rgba(255,194,74,.9)'; ctx.shadowBlur = 9; ctx.stroke();
+        ctx.shadowBlur = 0;
+        octPath(ctx, x, y, r * 0.6); ctx.strokeStyle = 'rgba(255,224,150,.55)'; ctx.lineWidth = 0.45; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,224,150,.9)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '900 ' + (r * 0.95).toFixed(2) + 'px ' + FONT_KR;
+        ctx.fillText('柱', x, y + r * 0.08);
+      }
+    } else {
+      const th = o.angle || 0, hw = o.w / 2, hh = o.h / 2;
+      ctx.translate(o.x, o.y); ctx.rotate(th);
+      ctx.fillStyle = 'rgba(0,0,0,.5)';
+      roundRectPath(ctx, -hw + 0.5, -hh + 1.2, o.w, o.h, 1.2); ctx.fill();
+      const g = ctx.createLinearGradient(0, -hh, 0, hh);
+      if (o.t === 'wall') { g.addColorStop(0, '#C98A4A'); g.addColorStop(0.5, '#8B5528'); g.addColorStop(1, '#4F2B12'); }
+      else { g.addColorStop(0, '#59657F'); g.addColorStop(0.55, '#2C3650'); g.addColorStop(1, '#141B2E'); }
+      roundRectPath(ctx, -hw, -hh, o.w, o.h, 1.2); ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = o.t === 'wall' ? '#FFB86B' : '#7FD9FF'; ctx.lineWidth = 0.55;
+      ctx.shadowColor = o.t === 'wall' ? 'rgba(255,184,107,.85)' : 'rgba(127,217,255,.85)'; ctx.shadowBlur = 7;
+      roundRectPath(ctx, -hw + 0.15, -hh + 0.15, o.w - 0.3, o.h - 0.3, 1.1); ctx.stroke();
+      ctx.shadowBlur = 0;
+      if (o.t === 'wall') {
+        ctx.strokeStyle = 'rgba(40,20,8,.55)'; ctx.lineWidth = 0.4;
+        for (let x = -hw + 2.8; x < hw - 1.5; x += 3.2) { ctx.beginPath(); ctx.moveTo(x, -hh + 0.3); ctx.lineTo(x, hh - 0.3); ctx.stroke(); }
+      } else {
+        ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 0.45;
+        ctx.beginPath(); ctx.moveTo(-hw + 1.2, -hh + 1.2); ctx.lineTo(hw - 1.2, hh - 1.2);
+        ctx.moveTo(hw - 1.2, -hh + 1.2); ctx.lineTo(-hw + 1.2, hh - 1.2); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+}
+
 function drawTrails(ctx, now) {
   ctx.save();
   for (const pc of S.pieces) {
@@ -1771,13 +2314,15 @@ function drawPiece(ctx, pc, x, y, now, opts) {
   const fs = pc.kind === 'king' ? r * 1.02 : r * 1.08;
   ctx.font = '900 ' + fs.toFixed(2) + 'px ' + FONT_KR;
   ctx.fillText(pc.ch, x, y + r * 0.07);
-  /* 내 말 — 은은한 골드 포커스 링 */
+  /* 내 말 — 금색 포커스 링: 내 차례엔 밝고 굵게 빛나고, 아닐 때는 은은하게 */
   if (pc.owner === S.myId) {
-    const pulse = 0.42 + 0.22 * Math.sin(now / 250 + (pc.id.charCodeAt(1) || 0));
+    const active = isMyTurn(now);
+    const pulse = active ? 0.80 + 0.20 * Math.sin(now / 170) : 0.34 + 0.12 * Math.sin(now / 420 + (pc.id.charCodeAt(1) || 0));
     ctx.save();
-    ctx.beginPath(); ctx.arc(x, y, r + 1.5, 0, 6.2832);
+    ctx.beginPath(); ctx.arc(x, y, r + (active ? 1.95 : 1.5), 0, 6.2832);
     ctx.strokeStyle = 'rgba(255,210,76,' + pulse.toFixed(3) + ')';
-    ctx.lineWidth = 0.5; ctx.shadowColor = 'rgba(255,210,76,.85)'; ctx.shadowBlur = 9;
+    ctx.lineWidth = active ? 0.85 : 0.48;
+    ctx.shadowColor = 'rgba(255,210,76,.95)'; ctx.shadowBlur = active ? 14 : 8;
     ctx.stroke(); ctx.restore();
   }
   ctx.restore();
@@ -1929,6 +2474,8 @@ function draw(now) {
   cctx.setTransform(s, 0, 0, s, (lay.ox + sx * lay.scale) * dpr, (lay.oy + sy * lay.scale) * dpr);
   drawBoardPlate(cctx, now);
   drawGrid(cctx);
+  drawBoardDecor(cctx, now);
+  drawObstacles(cctx, now);
   drawTrails(cctx, now);
   drawPieces(cctx, now);
   drawDragAim(cctx, now);
@@ -1953,7 +2500,10 @@ requestAnimationFrame(frame);
 function sendSnap(now) {
   const arr = S.pieces.map(pc => [pc.id, r1(pc.x), r1(pc.y), pc.alive ? 1 : 0,
     pc.alive ? Math.max(0, Math.round((pc.coolUntil || 0) - now)) : 0, pc.lastHitBy || '', pc.deadSeq || 0]);
-  netSend({ t: 'snap', sq: ++HOST.snapSeq, p: arr });
+  const t = S.turn;
+  netSend({ t: 'snap', sq: ++HOST.snapSeq, p: arr,
+    tn: t ? (t.n || 0) : 0, tp: t ? (t.pid || '') : '', tt: t ? (t.team || '') : '', tf: t && t.fired ? 1 : 0,
+    tl: t && !t.fired ? Math.max(0, Math.round((t.endsAt || 0) - now)) : 0 });
   S.lastSnapAt = now;
 }
 setInterval(() => { // HUD · 포로석 갱신 (키 비교로 변할 때만 DOM 갱신)
@@ -2009,6 +2559,7 @@ function resetRoomState() {
   S.isHost = false; S.hostId = null; S.term = 0;
   S.phase = 'lobby'; S.winner = null; S.mvp = null;
   S.players = []; S.lastSeen = {}; S.pieces = [];
+  S.mapSeed = 0; S.turn = null;
   S.cdT0 = 0; S.cdShown = '';
   S.resultKey = ''; S.resultSoundKey = ''; S.lastStripHTML = ''; S.lastHint = ''; S.lastCapSig = '';
   S.localCool = new Map(); S.fastSnapUntil = 0; S.lastSnapAt = 0;
@@ -2031,7 +2582,7 @@ async function doShare() {
   try {
     const BR = bridge();
     if (BR && typeof BR.share === 'function') {
-      BR.share('복불복 미니게임 · 실시간 알까기', text, link);
+      BR.share('복불복 미니게임 · 팀 알까기', text, link);
       return;
     }
   } catch (e) {}
@@ -2105,7 +2656,7 @@ if (shareSheet) {
   shareSheetOther.onclick = async () => {
     if (!shareSheetData) return;
     try {
-      await navigator.share({ title: '복불복 미니게임 · 실시간 알까기', text: shareSheetData.text, url: shareSheetData.link });
+      await navigator.share({ title: '복불복 미니게임 · 팀 알까기', text: shareSheetData.text, url: shareSheetData.link });
       closeShareSheet();
     } catch (e) {}
   };
@@ -2190,6 +2741,7 @@ if (S.screen === 'home' && !S.room) showScreen('home');
 /* ---------- debug hooks (테스트용) ---------- */
 window.__ak = {
   VERSION, S, HOST, NET, W, H, DECEL, MAX_V, MIN_V, MAX_DRAG, MIN_DRAG, COOL_MS, KINDS, PIECE_TPL, DEALS, TOPIC_BASE, PUBLIC_URL,
+  TURN_MS, SETTLE_MS, BOT_TURN_MIN, BOT_TURN_MAX, MAPS, OBS_REST, mapIdxFromSeed,
   colX, rowY,
   debug: {
     state() {
@@ -2210,7 +2762,14 @@ window.__ak = {
         lastFlick: S.lastFlick ? { pid: S.lastFlick.pid, id: S.lastFlick.id, vx: S.lastFlick.vx, vy: S.lastFlick.vy, p: S.lastFlick.p, t: S.lastFlick.t } : null,
         scale: S.lay ? +(S.lay.scale || 0).toFixed(3) : 0,
         resultHidden: resultOverlay.hidden, countdownHidden: countdown.hidden,
-        trayRedKey: trayRedList.dataset.key || '', trayBlueKey: trayBlueList.dataset.key || ''
+        trayRedKey: trayRedList.dataset.key || '', trayBlueKey: trayBlueList.dataset.key || '',
+        mapSeed: S.mapSeed || 0, mapIdx: mapIdxFromSeed(S.mapSeed), mapName: curMap().name, mapBadge: curMap().badge,
+        turn: S.turn ? {
+          n: S.turn.n, i: S.turn.i, pid: S.turn.pid, team: S.turn.team, fired: !!S.turn.fired,
+          left: (S.turn.fired ? 0 : Math.max(0, Math.round((S.turn.endsAt || 0) - performance.now()))),
+          order: (S.turn.order || []).slice(), myTurn: isMyTurn(performance.now())
+        } : null,
+        obs: curObstacles().map(o => Object.assign({}, o))
       };
     },
     boardToClient(x, y) {
@@ -2234,6 +2793,70 @@ window.__ak = {
     pieceById, teamAlive, coolRemaining, fireFlick, switchTeam, hostBeginMatch, hostStartCountdown, hostBeginPlay, hostRematchToLobby, endMatch,
     leaveRoom, netSend, hostStartGame, toggleReady, doRematch, doShare,
     hostAddBot, hostRemoveBot, hostBotsTick, hostBotFire,
+    /* ---------- v1.2.0 턴제 · 장애물 맵 테스트 훅 ---------- */
+    forceMap(i) {
+      if (!S.isHost) return false;
+      const idx = ((Number(i) || 0) % MAPS.length + MAPS.length) % MAPS.length;
+      S.mapSeed = Math.floor(Math.random() * 100000) * MAPS.length + idx;
+      bcastState();
+      return true;
+    },
+    mapSpawnClearance(i) {
+      const m = MAPS[((Number(i) || 0) % MAPS.length + MAPS.length) % MAPS.length];
+      let min = 1e9, worst = null;
+      for (const team of ['blue', 'red']) for (const tpl of PIECE_TPL) {
+        const pos = tpl.pos[team], x = colX(pos[0]), y = rowY(pos[1]), rad = KINDS[tpl.kind].r;
+        for (let oi = 0; oi < m.obstacles.length; oi++) {
+          const d = distToObs(x, y, m.obstacles[oi]) - rad;
+          if (d < min) { min = d; worst = { team, kind: tpl.kind, x: r1(x), y: r1(y), oi, t: m.obstacles[oi].t }; }
+        }
+      }
+      return { idx: MAPS.indexOf(m), id: m.id, name: m.name, obsN: m.obstacles.length, min: r2(min), worst };
+    },
+    mapOverlaps() {
+      const obs = curObstacles();
+      let cnt = 0, maxPen = 0; const list = [];
+      for (const pc of S.pieces) {
+        if (!pc.alive) continue;
+        for (let oi = 0; oi < obs.length; oi++) {
+          const pen = pc.r - distToObs(pc.x, pc.y, obs[oi]);
+          if (pen > 0.2) { cnt++; if (pen > maxPen) maxPen = pen; list.push({ id: pc.id, oi, pen: r2(pen) }); }
+        }
+      }
+      return { count: cnt, maxPen: r2(maxPen), list };
+    },
+    /* 턴을 해당 플레이어로 맞추고 즉시 한 번 발사 (테스트 전용) */
+    forceFlick(pid, pieceId, vx, vy) {
+      if (!S.isHost || S.phase !== 'playing') return false;
+      const p = findP(pid); if (!p) return false;
+      const pc = pieceById(pieceId); if (!pc || !pc.alive || pc.owner !== pid) return false;
+      if (!S.turn) S.turn = { order: buildTurnOrder(), i: 0, n: 0, pid: null, team: null, fired: false, endsAt: 0, botAt: 0, settleAt: 0, firedAt: 0 };
+      if (S.turn.fired) return false;
+      const now = performance.now();
+      const oi = S.turn.order ? S.turn.order.indexOf(pid) : -1;
+      if (oi >= 0) S.turn.i = oi;
+      if (S.turn.pid !== pid) { S.turn.pid = pid; S.turn.team = p.team; S.turn.n = (S.turn.n || 0) + 1; }
+      S.turn.endsAt = now + TURN_MS; S.turn.botAt = 0;
+      pc.coolUntil = 0;
+      return hostApplyFlick(pid, pieceId, vx, vy);
+    },
+    passTurn() {
+      if (!S.isHost || S.phase !== 'playing' || !S.turn) return false;
+      const t = S.turn, pl = t.pid ? findP(t.pid) : null;
+      fxBroadcast({ k: 'pass', pid: t.pid, team: t.team, name: pl ? pl.name : '?', timeout: 1 }, false);
+      hostNextTurn(performance.now()); return true;
+    },
+    setTurnLeft(ms) {
+      if (!S.isHost || !S.turn || S.turn.fired) return false;
+      S.turn.endsAt = performance.now() + Math.max(0, Number(ms) || 0); return true;
+    },
+    /* 말 전체를 초기 배치로 되돌린다 (테스트 전용) */
+    resetPieces() {
+      if (!S.isHost || S.phase !== 'playing') return false;
+      hostBuildPieces(); S.snaps = []; bcastState();
+      return true;
+    },
+    simFly, evalBotShot, obsContact, distToObs,
     logs() { return S.fxLog.slice(); }
   }
 };

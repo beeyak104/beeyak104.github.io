@@ -1,4 +1,4 @@
-/* 실시간 팀 알까기 (REALTIME ALKKAGI) — 다크 아케이드 · 모던 장기판 (v1.0.0) */
+/* 팀 알까기 (TEAM ALKKAGI) — 다크 아케이드 · 모던 장기판 (v1.2.0: 턴제 + 장애물 맵 4종) */
 :root{
   --bg0:#070A12; --bg1:#0B0F1A; --bg2:#121829;
   --panel:rgba(20,27,45,.86); --panel2:rgba(30,40,68,.72);
@@ -321,7 +321,7 @@ ul{list-style:none;}
   grid-template-areas:"hud" "trayred" "board" "trayblue" "strip"; gap:5px;
   align-content:center; background:transparent;
 }
-#gameHud{grid-area:hud; display:flex; align-items:center; justify-content:space-between; gap:6px; height:36px;}
+#gameHud{grid-area:hud; display:flex; align-items:center; justify-content:space-between; gap:5px; height:36px;}
 .hud-pill{
   display:inline-flex; align-items:center; justify-content:center; gap:4px; height:32px; padding:0 10px; border-radius:999px;
   background:rgba(12,18,34,.86); color:#FFE8A3; font-weight:900; font-size:13px; letter-spacing:.1px;
@@ -329,12 +329,25 @@ ul{list-style:none;}
   font-variant-numeric:tabular-nums; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); white-space:nowrap;
 }
 .hud-pill b{font-size:16px; font-weight:900;}
-.hud-pill.team.blue{border-color:rgba(76,201,255,.55); color:#BDEBFF; background:rgba(10,30,54,.88);}
-.hud-pill.team.red{border-color:rgba(255,94,108,.55); color:#FFC6CB; background:rgba(46,12,20,.88);}
+.hud-pill.team.blue{border-color:rgba(76,201,255,.55); color:#BDEBFF; background:rgba(10,30,54,.88); flex:0 0 auto;}
+.hud-pill.team.red{border-color:rgba(255,94,108,.55); color:#FFC6CB; background:rgba(46,12,20,.88); flex:0 0 auto;}
 .hud-pill.team.blue b{color:#7FD9FF;}
 .hud-pill.team.red b{color:#FF8E98;}
 .hud-pill.team.dim{opacity:.42;}
-.hud-pill.vs{border-color:rgba(255,255,255,.16); color:#DCE6FF; font-size:11.5px; max-width:38%; overflow:hidden; text-overflow:ellipsis;}
+.hud-pill.vs{border-color:rgba(255,255,255,.16); color:#DCE6FF; font-size:11.5px; flex:1 1 auto; min-width:0; max-width:none; overflow:hidden; text-overflow:ellipsis; padding:0 8px;}
+/* v1.2.0: 턴 표시 — 내 차례는 금색으로 반짝, 상대 차례는 팀 색으로 */
+.hud-pill.vs.my-turn{border-color:var(--gold); color:#FFE68F; background:linear-gradient(180deg,#4A3A06,#241A02); box-shadow:0 0 18px rgba(255,210,76,.45); animation:turnGlow .9s ease-in-out infinite;}
+.hud-pill.vs.turn-blue{border-color:rgba(76,201,255,.55); color:#BDEBFF; background:rgba(10,30,54,.88);}
+.hud-pill.vs.turn-red{border-color:rgba(255,94,108,.55); color:#FFC6CB; background:rgba(46,12,20,.88);}
+@keyframes turnGlow{0%,100%{filter:brightness(1);}50%{filter:brightness(1.18);}}
+/* 맵 이름 배지 (🗺 성문 등) */
+.map-badge{
+  position:absolute; left:6px; top:6px; z-index:14; pointer-events:none;
+  display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px;
+  background:rgba(8,12,24,.82); border:1px solid rgba(255,210,76,.45); color:#FFE8A3;
+  font-size:10.5px; font-weight:900; letter-spacing:.2px; white-space:nowrap;
+  box-shadow:0 0 12px rgba(255,210,76,.15); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+}
 .hud-tc{
   display:inline-flex; align-items:center; justify-content:center; width:21px; height:21px; flex:0 0 auto;
   clip-path:polygon(30% 4%,70% 4%,96% 30%,96% 70%,70% 96%,30% 96%,4% 70%,4% 30%);
