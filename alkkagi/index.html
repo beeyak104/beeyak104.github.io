@@ -30,6 +30,9 @@
 .info-card p:last-child{margin-bottom:0;}
 .ad-wrap{margin:16px auto 6px; max-width:728px;}
 .ad-label{font-size:10px; font-weight:800; letter-spacing:1.4px; color:var(--muted); text-align:center; margin-bottom:5px;}
+/* 광고 미게재(승인 전·미노출)일 때 빈 흰 상자가 보이지 않게 숨김 */
+ins.adsbygoogle[data-ad-status="unfilled"]{display:none !important;}
+.ad-wrap:has(ins.adsbygoogle[data-ad-status="unfilled"]){display:none;}
 </style>
 </head>
 <body>

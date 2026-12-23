@@ -218,6 +218,9 @@ h1,h2,h3,p{margin:0; padding:0;}
 /* ===== 하단 광고 배너 ===== */
 .ad-wrap{margin:18px auto 4px; max-width:728px;}
 .ad-label{font-size:10px; font-weight:800; letter-spacing:1.4px; color:var(--muted); text-align:center; margin-bottom:5px;}
+/* 광고 미게재(승인 전·미노출)일 때 빈 흰 상자가 보이지 않게 숨김 */
+ins.adsbygoogle[data-ad-status="unfilled"]{display:none !important;}
+.ad-wrap:has(ins.adsbygoogle[data-ad-status="unfilled"]){display:none;}
 @media (min-width: 700px){
   #app{padding-left:24px; padding-right:24px;}
   .game-list{max-width:560px;}
